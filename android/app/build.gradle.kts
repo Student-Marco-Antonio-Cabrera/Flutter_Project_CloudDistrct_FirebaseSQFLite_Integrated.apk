@@ -22,8 +22,7 @@ android {
     }
 
     kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-        freeCompilerArgs += listOf("-Xlint:-options")
+        jvmTarget = "17"
     }
 
     defaultConfig {
@@ -33,6 +32,9 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
+    
+    defaultConfig.manifestPlaceholders.put("facebook_app_id", "4031979100357894")
+    defaultConfig.manifestPlaceholders.put("fb_login_protocol_scheme", "fb4031979100357894")
 
     buildTypes {
         release {

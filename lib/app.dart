@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'providers/auth_provider.dart';
 import 'providers/app_settings_provider.dart';
 import 'theme/app_theme.dart';
 import 'screens/splash_screen.dart';
@@ -22,33 +23,53 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettingsProvider>();
-    return MaterialApp(
-      title: 'Cloud District',
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: settings.themeMode,
-      initialRoute: SplashScreen.routeName,
-      routes: {
-        SplashScreen.routeName: (_) => const SplashScreen(),
-        LoginScreen.routeName: (_) => const LoginScreen(),
-        RegisterScreen.routeName: (_) => const RegisterScreen(),
-        HomeScreen.routeName: (_) => const HomeScreen(),
-        CartScreen.routeName: (_) => const CartScreen(),
-        BuyScreen.routeName: (_) => const BuyScreen(),
-        ThankYouScreen.routeName: (_) => const ThankYouScreen(),
-        ProfileScreen.routeName: (_) => const ProfileScreen(),
-        ProfileEditScreen.routeName: (_) => const ProfileEditScreen(),
-        AddressesScreen.routeName: (_) => const AddressesScreen(),
-        MyOrdersScreen.routeName: (_) => const MyOrdersScreen(),
-        PrivacySettingsScreen.routeName: (_) => const PrivacySettingsScreen(),
-        ProductDetailsScreen.routeName: (_) => const ProductDetailsScreen(),
-      },
-      onGenerateRoute: (settings) {
-        if (settings.name == '/toc') {
-          return MaterialPageRoute(builder: (_) => const TocScreen());
+    return BlocListener<AuthProvider, int>(
+      listener: (context, state) {
+        final auth = context.read<AuthProvider>();
+        if (auth.isLoggedIn) return;
+        final routeName = ModalRoute.of(context)?.settings.name;
+        final authRoutes = {
+          SplashScreen.routeName,
+          LoginScreen.routeName,
+          RegisterScreen.routeName,
+        };
+        if (!authRoutes.contains(routeName)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              LoginScreen.routeName,
+              (route) => false,
+            );
+          });
         }
-        return null;
       },
+      child: MaterialApp(
+        title: 'Cloud District',
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: settings.themeMode,
+        initialRoute: SplashScreen.routeName,
+        routes: {
+          SplashScreen.routeName: (_) => const SplashScreen(),
+          LoginScreen.routeName: (_) => const LoginScreen(),
+          RegisterScreen.routeName: (_) => const RegisterScreen(),
+          HomeScreen.routeName: (_) => const HomeScreen(),
+          CartScreen.routeName: (_) => const CartScreen(),
+          BuyScreen.routeName: (_) => const BuyScreen(),
+          ThankYouScreen.routeName: (_) => const ThankYouScreen(),
+          ProfileScreen.routeName: (_) => const ProfileScreen(),
+          ProfileEditScreen.routeName: (_) => const ProfileEditScreen(),
+          AddressesScreen.routeName: (_) => const AddressesScreen(),
+          MyOrdersScreen.routeName: (_) => const MyOrdersScreen(),
+          PrivacySettingsScreen.routeName: (_) => const PrivacySettingsScreen(),
+          ProductDetailsScreen.routeName: (_) => const ProductDetailsScreen(),
+        },
+        onGenerateRoute: (settings) {
+          if (settings.name == '/toc') {
+            return MaterialPageRoute(builder: (_) => const TocScreen());
+          }
+          return null;
+        },
+      ),
     );
   }
 }

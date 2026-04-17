@@ -15,6 +15,7 @@ class ProductDetailsScreen extends StatefulWidget {
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   int _quantity = 1;
   String? _selectedFlavor;
+  bool _isAdding = false;
 
   @override
   Widget build(BuildContext context) {
@@ -56,34 +57,66 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           imagePath: product.imageUrl,  // Note: CartItem uses imagePath field
         );
 
-    void addToCart() {
-      cart.addItem(buildCartItem());
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.check_circle_outline,
-                    color: Colors.white, size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Added $_quantity × ${product.name} to cart',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+    Future<void> addToCart() async {
+      if (_isAdding) return;
+      setState(() => _isAdding = true);
+      try {
+        await cart.addItem(buildCartItem());
+        if (!context.mounted) return;
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Row(
+                  children: [
+                    const Icon(Icons.check_circle_outline,
+                        color: Colors.white, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Added $_quantity × ${product.name} to cart',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            action: SnackBarAction(
-              label: 'View Cart',
-              textColor: Colors.white,
-              onPressed: () => Navigator.pushNamed(context, '/cart'),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+                action: SnackBarAction(
+                  label: 'View Cart',
+                  textColor: Colors.white,
+                  onPressed: () => Navigator.pushNamed(context, '/cart'),
+                ),
+                duration: const Duration(seconds: 3),
+              ),
+            );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Row(
+                  children: [
+                    const Icon(Icons.error_outline,
+                        color: Colors.white, size: 20),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Failed to add to cart. Please try again.',
+                        maxLines: 1,
+                      ),
+                    ),
+                  ],
+                ),
+                duration: const Duration(seconds: 3),
+              ),
+            );
+        }
+      } finally {
+        if (context.mounted) setState(() => _isAdding = false);
+      }
     }
 
     return GradientScaffold(
@@ -299,14 +332,28 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               child: SafeArea(
                 top: false,
                 child: FilledButton.icon(
-                  onPressed: addToCart,
-                  icon: const Icon(Icons.add_shopping_cart),
-                  label: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 10),
-                    child: Text(
-                      'Add to Cart',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
+                  onPressed: _isAdding ? null : addToCart,
+                  icon: _isAdding 
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
+                      )
+                    : const Icon(Icons.add_shopping_cart),
+                  label: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: _isAdding 
+                      ? const Text(
+                          'Adding...',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        )
+                      : const Text(
+                          'Add to Cart',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                   ),
                 ),
               ),

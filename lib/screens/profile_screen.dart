@@ -8,7 +8,6 @@ import '../providers/user_profile_provider.dart';
 import '../widgets/gradient_scaffold.dart';
 import '../widgets/vape_shop_logo_image.dart';
 import 'addresses_screen.dart';
-import 'login_screen.dart';
 import 'profile_edit_screen.dart';
 import 'my_orders_screen.dart';
 import 'privacy_settings_screen.dart';
@@ -132,10 +131,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _logout(AuthProvider auth) async {
     await auth.logout();
-    if (!mounted) return;
-    Navigator.of(
-      context,
-    ).pushNamedAndRemoveUntil(LoginScreen.routeName, (route) => false);
+    // Navigation handled by app.dart BlocListener on auth state change
   }
 
   @override

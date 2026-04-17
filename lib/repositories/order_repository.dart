@@ -53,12 +53,23 @@ class OrderRepository {
     required firebase_auth.User authUser,
     required Order order,
   }) async {
-    await _databaseService.insertOrder(order);
-    await _syncService.writeThroughSet(
-      documentPath: FirestorePaths.order(authUser.uid, order.id),
-      data: FirestoreMappers.orderDocument(order, userId: authUser.uid),
-      userUid: authUser.uid,
-    );
+    try {
+      await _firestore
+        .doc(FirestorePaths.order(authUser.uid, order.id))
+        .set(
+          FirestoreMappers.orderDocument(order, userId: authUser.uid),
+        );
+      // Mirror to local on success for offline reads
+      await _databaseService.insertOrder(order);
+    } catch (e) {
+      // Firestore fail: local + queue via sync service
+      await _databaseService.insertOrder(order);
+      await _syncService.writeThroughSet(
+        documentPath: FirestorePaths.order(authUser.uid, order.id),
+        data: FirestoreMappers.orderDocument(order, userId: authUser.uid),
+        userUid: authUser.uid,
+      );
+    }
   }
 
   Future<void> updateOrderStatus({
@@ -66,14 +77,26 @@ class OrderRepository {
     required String orderId,
     required OrderStatus status,
   }) async {
-    await _databaseService.updateOrderStatus(orderId, status);
-    await _syncService.writeThroughUpdate(
-      documentPath: FirestorePaths.order(authUser.uid, orderId),
-      data: {
+    try {
+      await _firestore.doc(FirestorePaths.order(authUser.uid, orderId)).update({
         'status': status.name,
         'updatedAt': DateTime.now().toUtc(),
-      },
-      userUid: authUser.uid,
-    );
+      });
+      // Mirror local
+      await _databaseService.updateOrderStatus(orderId, status);
+    } catch (e) {
+      // Fail: local + queue via sync service
+      await _databaseService.updateOrderStatus(orderId, status);
+      await _syncService.writeThroughUpdate(
+        documentPath: FirestorePaths.order(authUser.uid, orderId),
+        data: {
+          'status': status.name,
+          'updatedAt': DateTime.now().toUtc(),
+        },
+        userUid: authUser.uid,
+      );
+    }
   }
 }
+
+

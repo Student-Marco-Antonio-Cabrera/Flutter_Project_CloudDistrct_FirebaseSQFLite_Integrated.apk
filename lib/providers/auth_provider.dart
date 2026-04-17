@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase;
 import 'package:google_sign_in/google_sign_in.dart';
@@ -36,7 +37,7 @@ class AuthProvider extends Cubit<int> {
   String? _errorMessage;
 
   final firebase.FirebaseAuth _firebaseAuth = firebase.FirebaseAuth.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+  late final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
   // Two-factor state (used)
   User? _pendingTwoFactorUser;
   String? _pendingTwoFactorCode;
@@ -375,8 +376,10 @@ class AuthProvider extends Cubit<int> {
       await _syncFirebaseUserToLocal(userCredential.user!);
       await _completeLogin(_user!);
       return true;
-    } catch (e) {
-      _setError('Google sign-in failed. Please try again.');
+    } catch (e, stackTrace) {
+      debugPrint('GOOGLE SIGN-IN ERROR: $e');
+      debugPrint('Stack trace: $stackTrace');
+      _setError('Google sign-in failed: $e');
       return false;
     }
   }
@@ -397,8 +400,10 @@ class AuthProvider extends Cubit<int> {
       await _syncFirebaseUserToLocal(userCredential.user!);
       await _completeLogin(_user!);
       return true;
-    } catch (e) {
-      _setError('Facebook sign-in failed. Please try again.');
+    } catch (e, stackTrace) {
+      debugPrint('FACEBOOK SIGN-IN ERROR: $e');
+      debugPrint('Stack trace: $stackTrace');
+      _setError('Facebook sign-in failed: $e');
       return false;
     }
   }
@@ -536,9 +541,15 @@ class AuthProvider extends Cubit<int> {
 
   // ── Logout (Firebase) ───────────────────────────────────────────
   Future<void> logout() async {
-    await _firebaseAuth.signOut();
-    await _googleSignIn.signOut();
-    await FacebookAuth.instance.logOut();
+    try {
+      await _firebaseAuth.signOut();
+    } catch (_) {}
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {}
+    try {
+      await FacebookAuth.instance.logOut();
+    } catch (_) {}
     await _localLogout();
   }
 

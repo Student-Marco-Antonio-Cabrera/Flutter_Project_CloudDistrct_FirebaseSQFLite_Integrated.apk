@@ -8,7 +8,6 @@ import '../providers/user_profile_provider.dart';
 import '../widgets/gradient_scaffold.dart';
 import 'cart_screen.dart';
 import 'login_screen.dart';
-import 'register_screen.dart';
 import 'thank_you_screen.dart';
 import 'toc_screen.dart';
 
@@ -32,7 +31,6 @@ class _BuyScreenState extends State<BuyScreen> {
   String _selectedPaymentMethodId = 'cod';
   String _selectedShippingMethodId = 'standard';
   String? _appliedPromoCode;
-  bool _checkoutAsGuest = true;
   bool _billingSameAsDelivery = true;
   bool _agreeToTerms = false;
   static const List<_PaymentMethod> _paymentMethods = [
@@ -123,9 +121,6 @@ class _BuyScreenState extends State<BuyScreen> {
       if (_billingAddressController.text.trim().isEmpty) {
         _billingAddressController.text = _deliveryAddressController.text;
       }
-    }
-    if (auth.isLoggedIn) {
-      _checkoutAsGuest = false;
     }
     if (mounted) setState(() {});
   }
@@ -256,10 +251,11 @@ class _BuyScreenState extends State<BuyScreen> {
       ).showSnackBar(const SnackBar(content: Text('Cart is empty')));
       return;
     }
-    if (!auth.isLoggedIn && !_checkoutAsGuest) {
+    if (!auth.isLoggedIn) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please sign in or continue as guest')),
+        const SnackBar(content: Text('Please log in to place an order')),
       );
+      Navigator.pop(context);
       return;
     }
     if (!_formKey.currentState!.validate()) return;
@@ -364,74 +360,35 @@ class _BuyScreenState extends State<BuyScreen> {
                 title: 'Checkout',
               ),
               Divider(color: Colors.white.withValues(alpha: 0.25), height: 18),
-              if (!auth.isLoggedIn) ...[
-                _SectionCard(
-                  icon: Icons.person_outline,
-                  title: 'Guest Checkout',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'You can continue as guest or sign in for faster checkout.',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          fontSize: 13,
-                        ),
+              // Guest checkout disabled
+              if (!auth.isLoggedIn) _SectionCard(
+                icon: Icons.login_outlined,
+                title: 'Login Required',
+                child: Column(
+                  children: [
+                    Text(
+                      'Login required to complete purchase',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        fontSize: 14,
                       ),
-                      const SizedBox(height: 10),
-                      SwitchListTile(
-                        value: _checkoutAsGuest,
-                        onChanged: (v) => setState(() => _checkoutAsGuest = v),
-                        contentPadding: EdgeInsets.zero,
-                        activeThumbColor: Colors.white,
-                        activeTrackColor: Colors.white38,
-                        title: const Text(
-                          'Continue as guest',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.pushNamed(
+                        context,
+                        LoginScreen.routeName,
                       ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => Navigator.pushNamed(
-                                context,
-                                LoginScreen.routeName,
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: const BorderSide(color: Colors.white70),
-                              ),
-                              child: const Text('Sign In'),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => Navigator.pushNamed(
-                                context,
-                                RegisterScreen.routeName,
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: const BorderSide(color: Colors.white70),
-                              ),
-                              child: const Text('Sign Up'),
-                            ),
-                          ),
-                        ],
+                      icon: const Icon(Icons.login),
+                      label: const Text('Go to Login'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Colors.white),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                Divider(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  height: 18,
-                ),
-              ],
+              ),
               _SectionCard(
                 icon: Icons.person_outline,
                 title: 'Personal Information',

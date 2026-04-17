@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cloud District</string>
+    <string name="facebook_app_id">4031979100357894</string>
+    <string name="fb_login_protocol_scheme">fb4031979100357894</string>
+    <string name="facebook_client_token">2d8af1789ce8099248887cfebe385640</string>
+</resources>

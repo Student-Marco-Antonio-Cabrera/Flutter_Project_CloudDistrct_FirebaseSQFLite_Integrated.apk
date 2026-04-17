@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../providers/cart_provider.dart';
 import '../widgets/cart_tile.dart';
+import '../providers/auth_provider.dart';
 import '../widgets/gradient_scaffold.dart';
 import '../widgets/vape_shop_logo_image.dart';
+import '../screens/login_screen.dart';
 import 'buy_screen.dart';
 import 'home_screen.dart';
 
@@ -60,8 +62,20 @@ class CartScreen extends StatelessWidget {
                     total: cart.total,
                     onAddMoreProducts: () =>
                         Navigator.pushNamed(context, HomeScreen.routeName),
-                    onBuyNow: () =>
-                        Navigator.pushNamed(context, BuyScreen.routeName),
+            onBuyNow: () {
+                      final auth = context.read<AuthProvider>();
+                      if (!auth.isLoggedIn) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Please log in to place an order'),
+                          ),
+                        );
+                        Navigator.pushNamed(context, LoginScreen.routeName);
+                        return;
+                      }
+                      Navigator.pushNamed(context, BuyScreen.routeName);
+                    },
+
                   ),
                 ],
               ),

@@ -1,23 +1,30 @@
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/cart_item.dart';
 import '../models/order.dart';
+import '../repositories/order_repository.dart';
 import '../services/database_service.dart';
 
 const _keyOrders = 'vapeshop_orders';
 
 class OrderProvider extends Cubit<int> {
-  OrderProvider(this._prefs)
-      : _databaseService = DatabaseService.instance,
+  OrderProvider(
+    this._prefs, {
+    DatabaseService? databaseService,
+    OrderRepository? orderRepository,
+  })  : _databaseService = databaseService ?? DatabaseService.instance,
+        _orderRepository = orderRepository ?? OrderRepository(),
         super(0) {
     _ready = _loadOrders();
   }
 
   final SharedPreferences _prefs;
   final DatabaseService _databaseService;
+  final OrderRepository _orderRepository;
   late final Future<void> _ready;
   final List<Order> _orders = [];
 
@@ -88,7 +95,12 @@ class OrderProvider extends Cubit<int> {
       notes: notes == null || notes.trim().isEmpty ? null : notes.trim(),
     );
     _orders.insert(0, order);
-    await _databaseService.insertOrder(order);
+    final authUser = firebase_auth.FirebaseAuth.instance.currentUser;
+    if (authUser != null) {
+      await _orderRepository.saveOrder(authUser: authUser, order: order);
+    } else {
+      await _databaseService.insertOrder(order);  // Fallback for anonymous
+    }
     _notify();
     return order;
   }
@@ -99,9 +111,15 @@ class OrderProvider extends Cubit<int> {
     if (index < 0) return;
     final current = _orders[index];
     if (current.status == OrderStatus.delivered) return;
-    final nextStatus = OrderStatus.values[current.status.index + 1];
+    final nextStatus = OrderStatusX.fromJsonValue(OrderStatus.values[current.status.index + 1].name);
     _orders[index] = current.copyWith(status: nextStatus);
-    await _databaseService.updateOrderStatus(orderId, nextStatus);
+    final authUser = firebase_auth.FirebaseAuth.instance.currentUser;
+    if (authUser != null) {
+      await _orderRepository.updateOrderStatus(
+        authUser: authUser, orderId: orderId, status: nextStatus);
+    } else {
+      await _databaseService.updateOrderStatus(orderId, nextStatus);
+    }
     _notify();
   }
 
@@ -134,3 +152,4 @@ class OrderProvider extends Cubit<int> {
     emit(state + 1);
   }
 }
+

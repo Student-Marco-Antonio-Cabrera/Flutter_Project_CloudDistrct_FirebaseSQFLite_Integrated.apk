@@ -15,6 +15,60 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<CartProvider>();
+    Future<void> addToCartFeedback(CartItem item) async {
+      try {
+        await cart.addItem(item);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(Icons.check_circle_outline,
+                      color: Colors.white, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Added ${item.quantity} × ${item.productName} to cart',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              action: SnackBarAction(
+                label: 'View Cart',
+                textColor: Colors.white,
+                onPressed: () => Navigator.pushNamed(context, CartScreen.routeName),
+              ),
+              duration: const Duration(seconds: 3),
+            ),
+          );
+      } catch (e) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(Icons.error_outline,
+                      color: Colors.white, size: 20),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Failed to add to cart. Please try again.',
+                      maxLines: 1,
+                    ),
+                  ),
+                ],
+              ),
+              duration: const Duration(seconds: 3),
+            ),
+          );
+      }
+    }
     return GradientScaffold(
       extendBodyBehindAppBar: false,
       appBar: AppBar(
@@ -102,7 +156,7 @@ class HomeScreen extends StatelessWidget {
                         final product = mockProducts[index];
                         return ProductCard(
                           product: product,
-                          onAddToCart: (CartItem item) => cart.addItem(item),
+                          onAddToCart: (CartItem item) => addToCartFeedback(item),
                         );
                       },
                     );

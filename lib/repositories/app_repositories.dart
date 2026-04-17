@@ -1,13 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-
 import '../services/database_service.dart';
 import '../services/local_to_firestore_migration_service.dart';
+import '../services/connectivity_service.dart';
 import '../services/sync_service.dart';
 import 'cart_repository.dart';
 import 'order_repository.dart';
 import 'product_repository.dart';
 import 'user_profile_repository.dart';
-
 class AppRepositories {
   AppRepositories({
     FirebaseFirestore? firestore,
@@ -36,6 +35,7 @@ class AppRepositories {
            firestore: firestore ?? FirebaseFirestore.instance,
            databaseService: databaseService ?? DatabaseService.instance,
          ),
+         connectivityService: ConnectivityService(),
        ),
        orderRepository = OrderRepository(
          firestore: firestore ?? FirebaseFirestore.instance,
