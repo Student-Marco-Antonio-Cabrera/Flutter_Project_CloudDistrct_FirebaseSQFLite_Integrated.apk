@@ -44,7 +44,7 @@ Project Snapshot
 | Language | Dart |
 | Framework | Flutter |
 | State management | BLoC / Cubit |
-| Authentication | Firebase Auth, Google Sign-In, Facebook Login |
+| Authentication | Firebase Auth, Google Sign-In |
 | Local persistence | `sqflite` for cart, orders, profile, and addresses; `SharedPreferences` for auth/session flags, settings, and legacy migration |
 | Typography | Montserrat via `google_fonts` |
 | Theme support | Light mode and dark mode |
