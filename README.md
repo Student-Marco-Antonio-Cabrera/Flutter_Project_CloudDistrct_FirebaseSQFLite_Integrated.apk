@@ -40,7 +40,7 @@ Project Snapshot
 | App name | Cloud District |
 | Package name | `com.example.vapeshop` |
 | Firebase project | `vapeshop-ecommerce` |
-| Platform targets | Android, Windows |
+| Platform targets | Android, iOS, Web, Linux, macOS, Windows |
 | Language | Dart |
 | Framework | Flutter |
 | State management | BLoC / Cubit |
@@ -60,7 +60,9 @@ The application includes a full e-commerce flow for a vape shop experience:
 - order placement, order history, and delivery tracking
 - profile editing and local profile image selection
 - address book management using cascading Philippine address data
-- Firebase-backed email/password and social authentication
+- Firebase-backed email/password and social authentication (Google, Facebook)
+- Age verification splash screen (vape compliance)
+- Admin dashboard with inventory management and order oversight
 
 ## Screenshots
 
@@ -74,6 +76,8 @@ Add screenshots or short GIF demos to the paths below for a polished GitHub pres
 | Cart / Checkout | `docs/screenshots/cart-checkout.png` |
 | Profile / Addresses | `docs/screenshots/profile-addresses.png` |
 | My Orders / Tracking | `docs/screenshots/my-orders.png` |
+| Age Verification | `docs/screenshots/age-verification.png` |
+| Admin Dashboard | `docs/screenshots/admin-dashboard.png` |
 
 Example placeholder:
 
@@ -136,7 +140,6 @@ docs/
 - Firebase Auth integration
 - Email and password sign-in
 - Google Sign-In
-- Facebook Login
 - Auth loading states with disabled social buttons and inline progress indicators
 - Password visibility toggle on the login screen
 - Themed UI with Montserrat typography in both light and dark mode
@@ -173,6 +176,7 @@ Firebase Auth + Local Storage
 - `OrderProvider` manages order creation, history, and status progression
 - `UserProfileProvider` manages profile details and addresses
 - `AppSettingsProvider` manages app-level preferences such as theme mode
+- `AdminProvider`, `InventoryProvider` for admin dashboard and stock management
 
 ### Data Layer Evolution
 
@@ -183,7 +187,7 @@ Firebase Auth + Local Storage
 - Used by providers/repos for cart/orders/profile/addresses persistence (works offline).
 
 **Firebase Cloud Integration**:
-- **Auth**: firebase_auth for email/password + social (Google/Facebook).
+- **Auth**: firebase_auth for email/password + social (Google).
 - **Firestore**: Remote sync via `lib/services/sync_service.dart`, `local_to_firestore_migration_service.dart`.
 - **Flow**: Local changes → sync_queue → Firestore on auth/network; migrate legacy SharedPrefs.
 - Repos (e.g., cart_repository): Bridge SQFLite ↔ Firestore using mappers/paths.
@@ -342,6 +346,8 @@ This section documents the major features, fixes, and improvements delivered dur
 | google_sign_in ^6.2.2, flutter_facebook_auth ^7.0.0 | Social auth |
 | image_picker ^1.0.7, google_fonts ^8.0.2 | Profile img + fonts |
 | connectivity_plus ^7.1.1, geolocator/geocoding ^13.0.0/^3.0.0 | Network/location utils |
+| firebase_messaging 16.2.0, flutter_local_notifications ^17.2.2 | Push notifications |
+| qr_flutter ^4.1.0 | QR code generation |
 
 
 ### Development Dependencies
@@ -433,7 +439,7 @@ flutter run -d windows
 - Product data is currently local and app-driven rather than managed from an admin dashboard.
 - Cart, orders, profile, and addresses are stored locally on the device and are not automatically synced across multiple devices.
 - `SharedPreferences` is still present for lightweight settings and auth/session state, even though major offline records now use `sqflite`.
-- Social sign-in requires correct Firebase, Google, and Facebook configuration before it will work on physical devices.
+- Social sign-in requires correct Firebase, Google, configuration before it will work on physical devices.
 - Profile image handling currently stores local file paths; a full cloud upload flow can be added later using Firebase Storage.
 - Order status progression is demo-friendly and manually advanced in the current app flow rather than driven by a live fulfillment backend.
 - Some Firebase-related dependencies are included for future scalability even if not all cloud features are fully wired yet.
