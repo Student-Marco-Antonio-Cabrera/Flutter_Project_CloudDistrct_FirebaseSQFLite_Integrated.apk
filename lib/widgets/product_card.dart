@@ -128,38 +128,39 @@ class _ProductCardState extends State<ProductCard> {
                     ),
                   ),
                   SizedBox(height: gap),
-                  if (p.flavors.isNotEmpty)
-                    DropdownButtonFormField<String>(
-                      isDense: true,
-                      initialValue: _selectedFlavor,
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: inputFillColor,
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: isCompact ? 10 : 12,
-                          vertical: isCompact ? 8 : 10,
+                    if (p.flavors.isNotEmpty)
+                      DropdownButtonFormField<String>(
+                        isDense: true,
+                        initialValue: p.flavors.any((f) => f == _selectedFlavor) ? _selectedFlavor : null,
+                        hint: const Text('Select flavor'),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: inputFillColor,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: isCompact ? 10 : 12,
+                            vertical: isCompact ? 8 : 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        style: TextStyle(
+                          color: inputTextColor,
+                          fontWeight: FontWeight.w500,
                         ),
-                      ),
-                      style: TextStyle(
-                        color: inputTextColor,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      items: p.flavors.map((f) => DropdownMenuItem(
-                            value: f,
-                            child: Text(
-                              f,
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: inputTextColor,
-                                fontWeight: FontWeight.w500,
+                        items: p.flavors.toSet().toList().map((f) => DropdownMenuItem(
+                              value: f,
+                              child: Text(
+                                f,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: inputTextColor,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
-                          )).toList(),
-                      onChanged: (v) => v != null ? setState(() => _selectedFlavor = v) : null,
-                    )
+                            )).toList(),
+                        onChanged: (v) => v != null ? setState(() => _selectedFlavor = v) : null,
+                      )
                   else
                     Container(
                       padding: EdgeInsets.symmetric(

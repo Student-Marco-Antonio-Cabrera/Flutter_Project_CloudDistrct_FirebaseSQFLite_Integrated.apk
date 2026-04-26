@@ -7,7 +7,6 @@ enum OrderStatus {
   outForDelivery,
   delivered;
 
-  // Backward-compatible aliases for legacy status names.
   static const OrderStatus pending = OrderStatus.placed;
   static const OrderStatus confirmed = OrderStatus.outForDelivery;
 }
@@ -56,6 +55,7 @@ class Order {
   const Order({
     required this.id,
     required this.customerEmail,
+    this.customerPhone,
     required this.createdAt,
     required this.items,
     required this.subtotal,
@@ -67,9 +67,13 @@ class Order {
     required this.deliveryAddress,
     this.notes,
     this.status = OrderStatus.placed,
+    this.paymentStatus = 'pending',
+    this.paymentLinkId,
   });
+
   final String id;
   final String customerEmail;
+  final String? customerPhone;
   final DateTime createdAt;
   final List<CartItem> items;
   final double subtotal;
@@ -81,44 +85,60 @@ class Order {
   final String deliveryAddress;
   final String? notes;
   final OrderStatus status;
+
+  /// Payment status: 'pending', 'paid', 'failed'
+  final String paymentStatus;
+  /// PayMongo link ID (optional)
+  final String? paymentLinkId;
+
   int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
+
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'customerEmail': customerEmail,
-    'createdAt': createdAt.toIso8601String(),
-    'items': items.map((item) => item.toJson()).toList(),
-    'subtotal': subtotal,
-    'shippingFee': shippingFee,
-    'discount': discount,
-    'total': total,
-    'paymentMethod': paymentMethod,
-    'shippingMethod': shippingMethod,
-    'deliveryAddress': deliveryAddress,
-    'notes': notes,
-    'status': status.name,
-  };
+        'id': id,
+        'customerEmail': customerEmail,
+        'customerPhone': customerPhone,
+        'createdAt': createdAt.toIso8601String(),
+        'items': items.map((item) => item.toJson()).toList(),
+        'subtotal': subtotal,
+        'shippingFee': shippingFee,
+        'discount': discount,
+        'total': total,
+        'paymentMethod': paymentMethod,
+        'shippingMethod': shippingMethod,
+        'deliveryAddress': deliveryAddress,
+        'notes': notes,
+        'status': status.name,
+        'paymentStatus': paymentStatus,
+        if (paymentLinkId != null) 'paymentLinkId': paymentLinkId,
+      };
+
   factory Order.fromJson(Map<String, dynamic> json) => Order(
-    id: json['id'] as String,
-    customerEmail: json['customerEmail'] as String? ?? '',
-    createdAt:
-        DateTime.tryParse(json['createdAt'] as String? ?? '') ??
-        DateTime.fromMillisecondsSinceEpoch(0),
-    items: (json['items'] as List<dynamic>? ?? [])
-        .map((item) => CartItem.fromJson(item as Map<String, dynamic>))
-        .toList(),
-    subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
-    shippingFee: (json['shippingFee'] as num?)?.toDouble() ?? 0,
-    discount: (json['discount'] as num?)?.toDouble() ?? 0,
-    total: (json['total'] as num?)?.toDouble() ?? 0,
-    paymentMethod: json['paymentMethod'] as String? ?? '',
-    shippingMethod: json['shippingMethod'] as String? ?? '',
-    deliveryAddress: json['deliveryAddress'] as String? ?? '',
-    notes: json['notes'] as String?,
-    status: OrderStatusX.fromJsonValue(json['status'] as String?),
-  );
+        id: json['id'] as String,
+        customerEmail: json['customerEmail'] as String? ?? '',
+        customerPhone: json['customerPhone'] as String?,
+        createdAt:
+            DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+                DateTime.fromMillisecondsSinceEpoch(0),
+        items: (json['items'] as List<dynamic>? ?? [])
+            .map((item) => CartItem.fromJson(item as Map<String, dynamic>))
+            .toList(),
+        subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
+        shippingFee: (json['shippingFee'] as num?)?.toDouble() ?? 0,
+        discount: (json['discount'] as num?)?.toDouble() ?? 0,
+        total: (json['total'] as num?)?.toDouble() ?? 0,
+        paymentMethod: json['paymentMethod'] as String? ?? '',
+        shippingMethod: json['shippingMethod'] as String? ?? '',
+        deliveryAddress: json['deliveryAddress'] as String? ?? '',
+        notes: json['notes'] as String?,
+        status: OrderStatusX.fromJsonValue(json['status'] as String?),
+        paymentStatus: json['paymentStatus'] as String? ?? 'pending',
+        paymentLinkId: json['paymentLinkId'] as String?,
+      );
+
   Order copyWith({
     String? id,
     String? customerEmail,
+    String? customerPhone,
     DateTime? createdAt,
     List<CartItem>? items,
     double? subtotal,
@@ -130,19 +150,25 @@ class Order {
     String? deliveryAddress,
     String? notes,
     OrderStatus? status,
-  }) => Order(
-    id: id ?? this.id,
-    customerEmail: customerEmail ?? this.customerEmail,
-    createdAt: createdAt ?? this.createdAt,
-    items: items ?? this.items,
-    subtotal: subtotal ?? this.subtotal,
-    shippingFee: shippingFee ?? this.shippingFee,
-    discount: discount ?? this.discount,
-    total: total ?? this.total,
-    paymentMethod: paymentMethod ?? this.paymentMethod,
-    shippingMethod: shippingMethod ?? this.shippingMethod,
-    deliveryAddress: deliveryAddress ?? this.deliveryAddress,
-    notes: notes ?? this.notes,
-    status: status ?? this.status,
-  );
+    String? paymentStatus,
+    String? paymentLinkId,
+  }) =>
+      Order(
+        id: id ?? this.id,
+        customerEmail: customerEmail ?? this.customerEmail,
+        customerPhone: customerPhone ?? this.customerPhone,
+        createdAt: createdAt ?? this.createdAt,
+        items: items ?? this.items,
+        subtotal: subtotal ?? this.subtotal,
+        shippingFee: shippingFee ?? this.shippingFee,
+        discount: discount ?? this.discount,
+        total: total ?? this.total,
+        paymentMethod: paymentMethod ?? this.paymentMethod,
+        shippingMethod: shippingMethod ?? this.shippingMethod,
+        deliveryAddress: deliveryAddress ?? this.deliveryAddress,
+        notes: notes ?? this.notes,
+        status: status ?? this.status,
+        paymentStatus: paymentStatus ?? this.paymentStatus,
+        paymentLinkId: paymentLinkId ?? this.paymentLinkId,
+      );
 }

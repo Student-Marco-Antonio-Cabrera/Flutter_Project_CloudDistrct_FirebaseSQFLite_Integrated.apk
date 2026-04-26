@@ -3,7 +3,6 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/address.dart';
 import '../models/cart_item.dart';
-import '../models/order.dart';
 import '../models/sync_operation.dart';
 
 class DatabaseService {
@@ -13,7 +12,7 @@ class DatabaseService {
   static DatabaseService get instance => _instance;
 
   static const _databaseName = 'cloud_district.db';
-  static const _databaseVersion = 3;
+  static const _databaseVersion = 4;
 
   static const _cartItemsTable = 'cart_items';
   static const _ordersTable = 'orders';
@@ -67,37 +66,7 @@ class DatabaseService {
       )
     ''');
 
-    await db.execute('''
-      CREATE TABLE $_ordersTable (
-        id TEXT PRIMARY KEY,
-        customer_email TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        subtotal REAL NOT NULL,
-        shipping_fee REAL NOT NULL,
-        discount REAL NOT NULL,
-        total REAL NOT NULL,
-        payment_method TEXT NOT NULL,
-        shipping_method TEXT NOT NULL,
-        delivery_address TEXT NOT NULL,
-        notes TEXT,
-        status TEXT NOT NULL
-      )
-    ''');
-
-    await db.execute('''
-      CREATE TABLE $_orderItemsTable (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        order_id TEXT NOT NULL,
-        position INTEGER NOT NULL,
-        product_id TEXT NOT NULL,
-        product_name TEXT NOT NULL,
-        unit_price REAL NOT NULL,
-        quantity INTEGER NOT NULL,
-        flavor TEXT NOT NULL,
-        image_path TEXT,
-        FOREIGN KEY (order_id) REFERENCES $_ordersTable(id) ON DELETE CASCADE
-      )
-    ''');
+    // Orders are Firestore-only — no local sqflite table
 
     await db.execute('''
       CREATE TABLE $_userProfilesTable (
@@ -172,6 +141,15 @@ class DatabaseService {
       ''');
       await _createIndexes(db);
     }
+    // v4: Remove unused orders tables per spec (Feature B)
+    if (oldVersion < 4 && newVersion >= 4) {
+      await db.execute('DROP TABLE IF EXISTS $_ordersTable');
+      await db.execute('DROP TABLE IF EXISTS $_orderItemsTable');
+      // Remove related methods/indexes
+      await db.execute('DROP INDEX IF EXISTS idx_orders_customer_email');
+      await db.execute('DROP INDEX IF EXISTS idx_orders_created_at');
+      await db.execute('DROP INDEX IF EXISTS idx_order_items_order_id');
+    }
   }
 
   Future<void> _createIndexes(Database db) async {
@@ -179,18 +157,7 @@ class DatabaseService {
       'CREATE INDEX IF NOT EXISTS idx_${_cartItemsTable}_position '
       'ON $_cartItemsTable(position)',
     );
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS idx_${_ordersTable}_customer_email '
-      'ON $_ordersTable(customer_email)',
-    );
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS idx_${_ordersTable}_created_at '
-      'ON $_ordersTable(created_at)',
-    );
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS idx_${_orderItemsTable}_order_id '
-      'ON $_orderItemsTable(order_id)',
-    );
+    // No order indexes — orders are Firestore-only
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_${_addressesTable}_user_email '
       'ON $_addressesTable(user_email)',
@@ -215,8 +182,16 @@ class DatabaseService {
       _cartItemsTable,
       orderBy: 'position ASC, id ASC',
     );
-    return rows.map(_cartItemFromRow).toList();
+    return rows.map((row) => CartItem(
+      productId: row['product_id'] as String? ?? '',
+      productName: row['product_name'] as String? ?? '',
+      unitPrice: (row['unit_price'] as num?)?.toDouble() ?? 0,
+      quantity: row['quantity'] as int? ?? 0,
+      flavor: row['flavor'] as String? ?? '',
+      imagePath: row['image_path'] as String?,
+    )).toList();
   }
+
 
   Future<void> replaceCartItems(List<CartItem> items) async {
     final db = await database;
@@ -225,72 +200,28 @@ class DatabaseService {
       for (var index = 0; index < items.length; index++) {
         await txn.insert(
           _cartItemsTable,
-          _cartItemToRow(items[index], position: index),
+          {
+            'position': index,
+            'product_id': items[index].productId,
+            'product_name': items[index].productName,
+            'unit_price': items[index].unitPrice,
+            'quantity': items[index].quantity,
+            'flavor': items[index].flavor,
+            'image_path': items[index].imagePath,
+          },
         );
       }
     });
   }
+
 
   Future<void> clearCart() async {
     final db = await database;
     await db.delete(_cartItemsTable);
   }
 
-  Future<List<Order>> getOrders() async {
-    final db = await database;
-    final orderRows = await db.query(
-      _ordersTable,
-      orderBy: 'created_at DESC, id DESC',
-    );
-    if (orderRows.isEmpty) return const [];
-
-    final orderItemRows = await db.query(
-      _orderItemsTable,
-      orderBy: 'order_id ASC, position ASC, id ASC',
-    );
-    final itemsByOrderId = <String, List<CartItem>>{};
-    for (final row in orderItemRows) {
-      final orderId = row['order_id'] as String;
-      itemsByOrderId.putIfAbsent(orderId, () => []).add(_cartItemFromRow(row));
-    }
-
-    return orderRows
-        .map(
-          (row) => _orderFromRow(
-            row,
-            itemsByOrderId[row['id'] as String] ?? const [],
-          ),
-        )
-        .toList();
-  }
-
-  Future<void> insertOrder(Order order) async {
-    final db = await database;
-    await db.transaction((txn) async {
-      await _persistOrder(txn, order);
-    });
-  }
-
-  Future<void> replaceOrders(List<Order> orders) async {
-    final db = await database;
-    await db.transaction((txn) async {
-      await txn.delete(_orderItemsTable);
-      await txn.delete(_ordersTable);
-      for (final order in orders) {
-        await _persistOrder(txn, order);
-      }
-    });
-  }
-
-  Future<void> updateOrderStatus(String orderId, OrderStatus status) async {
-    final db = await database;
-    await db.update(
-      _ordersTable,
-      {'status': status.name},
-      where: 'id = ?',
-      whereArgs: [orderId],
-    );
-  }
+  // REMOVED: getOrders(), insertOrder(), replaceOrders(), updateOrderStatus()
+  // Orders now Firestore-only per spec (Feature B - no local storage)
 
   Future<StoredUserProfile?> getUserProfile(String userEmail) async {
     final normalizedEmail = _normalizeEmail(userEmail);
@@ -423,92 +354,8 @@ class DatabaseService {
     );
   }
 
-  Future<void> _persistOrder(DatabaseExecutor executor, Order order) async {
-    await executor.insert(
-      _ordersTable,
-      _orderToRow(order),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-    await executor.delete(
-      _orderItemsTable,
-      where: 'order_id = ?',
-      whereArgs: [order.id],
-    );
-    for (var index = 0; index < order.items.length; index++) {
-      await executor.insert(
-        _orderItemsTable,
-        _cartItemToRow(order.items[index], position: index, orderId: order.id),
-      );
-    }
-  }
-
-  Map<String, Object?> _cartItemToRow(
-    CartItem item, {
-    required int position,
-    String? orderId,
-  }) {
-    final orderReference = orderId == null
-        ? null
-        : <String, Object?>{'order_id': orderId};
-    return {
-      ...?orderReference,
-      'position': position,
-      'product_id': item.productId,
-      'product_name': item.productName,
-      'unit_price': item.unitPrice,
-      'quantity': item.quantity,
-      'flavor': item.flavor,
-      'image_path': item.imagePath,
-    };
-  }
-
-  CartItem _cartItemFromRow(Map<String, Object?> row) {
-    return CartItem(
-      productId: row['product_id'] as String? ?? '',
-      productName: row['product_name'] as String? ?? '',
-      unitPrice: (row['unit_price'] as num?)?.toDouble() ?? 0,
-      quantity: row['quantity'] as int? ?? 0,
-      flavor: row['flavor'] as String? ?? '',
-      imagePath: row['image_path'] as String?,
-    );
-  }
-
-  Map<String, Object?> _orderToRow(Order order) {
-    return {
-      'id': order.id,
-      'customer_email': _normalizeEmail(order.customerEmail),
-      'created_at': order.createdAt.toIso8601String(),
-      'subtotal': order.subtotal,
-      'shipping_fee': order.shippingFee,
-      'discount': order.discount,
-      'total': order.total,
-      'payment_method': order.paymentMethod,
-      'shipping_method': order.shippingMethod,
-      'delivery_address': order.deliveryAddress,
-      'notes': order.notes,
-      'status': order.status.name,
-    };
-  }
-
-  Order _orderFromRow(Map<String, Object?> row, List<CartItem> items) {
-    return Order(
-      id: row['id'] as String? ?? '',
-      customerEmail: row['customer_email'] as String? ?? '',
-      createdAt:
-          DateTime.tryParse(row['created_at'] as String? ?? '') ??
-          DateTime.fromMillisecondsSinceEpoch(0),
-      items: items,
-      subtotal: (row['subtotal'] as num?)?.toDouble() ?? 0,
-      shippingFee: (row['shipping_fee'] as num?)?.toDouble() ?? 0,
-      discount: (row['discount'] as num?)?.toDouble() ?? 0,
-      total: (row['total'] as num?)?.toDouble() ?? 0,
-      paymentMethod: row['payment_method'] as String? ?? '',
-      shippingMethod: row['shipping_method'] as String? ?? '',
-      deliveryAddress: row['delivery_address'] as String? ?? '',
-      notes: row['notes'] as String?,
-      status: OrderStatusX.fromJsonValue(row['status'] as String?),
-    );
-  }
+  // REMOVED: Order-related private methods (no longer used)
+  // _persistOrder, _cartItemToRow (order overload), _orderToRow, _orderFromRow
 
   Map<String, Object?> _addressToRow(
     Address address, {

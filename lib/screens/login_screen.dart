@@ -6,7 +6,7 @@ import '../widgets/toc_checkbox.dart';
 import '../widgets/vape_shop_logo_image.dart';
 import '../widgets/social_sign_in_buttons.dart';
 import 'register_screen.dart';
-import 'home_screen.dart';
+import 'buy_screen.dart';        // ← changed from home_screen
 import 'toc_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -116,7 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (ok) {
       final verified = await _handleTwoFactorIfNeeded(auth);
       if (!mounted || !verified) return;
-      Navigator.of(context).pushReplacementNamed(HomeScreen.routeName);
+      Navigator.of(context).pushReplacementNamed(BuyScreen.routeName);   // ← changed
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -146,30 +146,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     final verified = await _handleTwoFactorIfNeeded(auth);
     if (!mounted || !verified) return;
-    Navigator.of(context).pushReplacementNamed(HomeScreen.routeName);
-  }
-
-  Future<void> _signInWithFacebook() async {
-    if (!_tocAccepted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please accept the Terms and Conditions')),
-      );
-      return;
-    }
-    final auth = context.read<AuthProvider>();
-    final ok = await auth.signInWithFacebook();
-    if (!mounted) return;
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(auth.errorMessage ?? 'Facebook sign-in was cancelled.'),
-        ),
-      );
-      return;
-    }
-    final verified = await _handleTwoFactorIfNeeded(auth);
-    if (!mounted || !verified) return;
-    Navigator.of(context).pushReplacementNamed(HomeScreen.routeName);
+    Navigator.of(context).pushReplacementNamed(BuyScreen.routeName);   // ← changed
   }
 
   @override
@@ -230,7 +207,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       SocialSignInButtons(
                         onGooglePressed: _signInWithGoogle,
-                        onFacebookPressed: _signInWithFacebook,
                       ),
                       const SizedBox(height: 12),
                       TextButton(

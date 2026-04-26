@@ -5,12 +5,16 @@ import '../models/address.dart';
 import '../providers/auth_provider.dart';
 import '../providers/app_settings_provider.dart';
 import '../providers/user_profile_provider.dart';
+import '../providers/admin_provider.dart';
 import '../widgets/gradient_scaffold.dart';
 import '../widgets/vape_shop_logo_image.dart';
 import 'addresses_screen.dart';
 import 'profile_edit_screen.dart';
 import 'my_orders_screen.dart';
 import 'privacy_settings_screen.dart';
+import 'admin_dashboard_screen.dart';
+import 'admin/admin_orders_screen.dart';
+import 'admin/inventory_management_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -137,6 +141,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final admin = context.watch<AdminProvider>();
     final profile = context.watch<UserProfileProvider>();
     final settings = context.watch<AppSettingsProvider>();
     final user = auth.user;
@@ -267,6 +272,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ],
             ),
+            if (admin.isAdminOrSeller)
+              _SettingsSection(
+                title: 'Admin Tools',
+                children: [
+                  _SettingsActionTile(
+                    icon: Icons.dashboard_outlined,
+                    title: 'Admin Dashboard',
+                    subtitle: 'Revenue, order status, and recent activity',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AdminDashboardScreen.routeName,
+                    ),
+                  ),
+                  _SettingsActionTile(
+                    icon: Icons.inventory_outlined,
+                    title: 'Inventory Management',
+                    subtitle: 'Review stock levels and update quantities',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      InventoryManagementScreen.routeName,
+                    ),
+                  ),
+                  _SettingsActionTile(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'All Orders',
+                    subtitle: 'Search, filter and manage every order',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AdminOrdersScreen.routeName,
+                    ),
+                  ),
+                ],
+              ),
             _SettingsSection(
               title: 'Security',
               children: [

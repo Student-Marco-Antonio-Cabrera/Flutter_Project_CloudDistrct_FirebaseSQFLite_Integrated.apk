@@ -90,6 +90,38 @@ class _MyOrdersScreenState extends State<MyOrdersScreen>
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final orderProvider = context.watch<OrderProvider>();
+    if (!auth.isLoggedIn) {
+      return GradientScaffold(
+        appBar: AppBar(title: const Text('My Orders')),
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.receipt_outlined, size: 64, color: Colors.white54),
+                const SizedBox(height: 16),
+                const Text(
+                  'Login required',
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Log in to view your online order history',
+                  style: TextStyle(color: Colors.white54),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: () => Navigator.pushNamed(context, '/login'),
+                  icon: const Icon(Icons.login),
+                  label: const Text('Go to Login'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final userEmail = auth.user?.email.trim().toLowerCase();
     final orders = userEmail == null || userEmail.isEmpty
         ? orderProvider.orders
@@ -131,20 +163,18 @@ class _MyOrdersScreenState extends State<MyOrdersScreen>
           controller: _tabController,
           children: [
             _OrderHistoryView(
-              orders: orders,
+              orders: orders.cast<Order>(),
               onTrackOrder: (orderId) {
                 setState(() => _selectedOrderId = orderId);
                 _tabController.animateTo(1);
               },
             ),
             _TrackOrderView(
-              orders: orders,
+              orders: orders.cast<Order>(),
               selectedOrder: selectedOrder,
               onOrderSelected: (orderId) {
                 setState(() => _selectedOrderId = orderId);
               },
-              onAdvanceOrder: (orderId) =>
-                  context.read<OrderProvider>().advanceOrderStatus(orderId),
             ),
           ],
         ),
@@ -173,12 +203,12 @@ class _OrderHistoryView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.receipt_long_outlined,
+              Icon(Icons.cloud_off_outlined,
                   size: 56, color: Colors.white.withValues(alpha: 0.6)),
               const SizedBox(height: 16),
-              Text(
-                'No orders yet.',
-                style: const TextStyle(
+              const Text(
+                'No orders found',
+                style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
@@ -186,7 +216,7 @@ class _OrderHistoryView extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Complete checkout to see your order history here.',
+                'Online orders appear here once placed and processed.',
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.75),
                   fontSize: 13,
@@ -328,13 +358,11 @@ class _TrackOrderView extends StatelessWidget {
     required this.orders,
     required this.selectedOrder,
     required this.onOrderSelected,
-    required this.onAdvanceOrder,
   });
 
   final List<Order> orders;
   final Order? selectedOrder;
   final ValueChanged<String> onOrderSelected;
-  final Future<void> Function(String orderId) onAdvanceOrder;
 
   @override
   Widget build(BuildContext context) {
@@ -370,7 +398,8 @@ class _TrackOrderView extends StatelessWidget {
       children: [
         // Order selector dropdown
         DropdownButtonFormField<String>(
-          initialValue: order.id,
+          initialValue: orders.any((o) => o.id == order.id) ? order.id : null,
+          hint: const Text('Select Order'),
           dropdownColor: Theme.of(context).colorScheme.surface,
           style: const TextStyle(color: Colors.white, fontSize: 13),
           decoration: const InputDecoration(
@@ -424,25 +453,6 @@ class _TrackOrderView extends StatelessWidget {
             isLast: index == OrderStatus.values.length - 1,
           );
         }),
-
-        // Demo advance button
-        if (order.status != OrderStatus.delivered) ...[
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: () => onAdvanceOrder(order.id),
-            icon: const Icon(Icons.play_arrow_outlined),
-            label: const Text(
-              'Advance Status (Demo)',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: Theme.of(context).colorScheme.primary,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-        ],
       ],
     );
   }

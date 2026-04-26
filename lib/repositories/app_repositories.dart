@@ -39,11 +39,6 @@ class AppRepositories {
        ),
        orderRepository = OrderRepository(
          firestore: firestore ?? FirebaseFirestore.instance,
-         databaseService: databaseService ?? DatabaseService.instance,
-         syncService: SyncService(
-           firestore: firestore ?? FirebaseFirestore.instance,
-           databaseService: databaseService ?? DatabaseService.instance,
-         ),
        ),
        migrationService = LocalToFirestoreMigrationService(
          firestore: firestore ?? FirebaseFirestore.instance,

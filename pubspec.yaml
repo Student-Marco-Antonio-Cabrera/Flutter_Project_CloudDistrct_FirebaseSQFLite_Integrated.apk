@@ -2,10 +2,10 @@ name: cloud_district
 description: "A new Flutter Ecommerce project."
 publish_to: 'none'
 version: 0.1.0+1
-
+ 
 environment:
   sdk: ^3.11.0
-
+ 
 dependencies:
   flutter:
     sdk: flutter
@@ -19,26 +19,35 @@ dependencies:
   cloud_firestore: ^6.3.0
   firebase_storage: ^13.1.0
   google_fonts: ^8.0.2
-  google_sign_in: ^7.2.0
+  google_sign_in: ^6.2.2
   path: ^1.9.0
   sqflite: ^2.3.0
   sqflite_common_ffi: ^2.3.4
   connectivity_plus: ^7.1.1
-
+  geolocator: ^13.0.0
+  geocoding: ^3.0.0
+  url_launcher: ^6.3.0
+  http: ^1.2.0
+  intl: ^0.19.0
+  firebase_messaging: 16.2.0
+  flutter_local_notifications: ^17.2.2
+  qr_flutter: ^4.1.0
+ 
+ 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
-
+ 
 flutter_icons:
   android: true
   ios: true
-  image_path: "assets/icon/logo.jpg"
-
+  image_path: "assets/icon/vapeshop_logo.png"
+ 
 flutter:
   uses-material-design: true
   assets:
     - assets/images/products/
     - assets/data/catanduanes_addresses.json
-    - assets/icon/logo.jpg
+    - assets/icon/vapeshop_logo.png

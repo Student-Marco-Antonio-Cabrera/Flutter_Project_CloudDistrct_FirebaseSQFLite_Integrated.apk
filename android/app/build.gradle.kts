@@ -1,67 +1,92 @@
+import java.util.Properties
+import java.io.FileInputStream
+ 
 plugins {
     id("com.android.application")
-    // START: FlutterFire Configuration
     id("com.google.gms.google-services")
-    // END: FlutterFire Configuration
     id("kotlin-android")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
-
+ 
+// Load keystore properties
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+ 
 android {
     namespace = "com.example.vapeshop"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
-
+ 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        // Suppress obsolete Java 8 warnings from Firebase dependencies
         @Suppress("UnstableApiUsage")
         isCoreLibraryDesugaringEnabled = true
     }
-
+ 
     kotlinOptions {
         jvmTarget = "17"
     }
-
+ 
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+ 
     defaultConfig {
         applicationId = "com.example.vapeshop"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+ 
+        manifestPlaceholders += mapOf(
+            "default_web_client_id" to "466494312425-rb2u20e4pq5hdt57lkv152hb4ju20t4d.apps.googleusercontent.com",
+            "firebase_auth_web_api_key" to "AIzaSyD4bbzM0xJl_C43Mvt2qMCRiawn-NcVXJU"
+        )
     }
-    
-    defaultConfig.manifestPlaceholders.put("facebook_app_id", "4031979100357894")
-    defaultConfig.manifestPlaceholders.put("fb_login_protocol_scheme", "fb4031979100357894")
-
+ 
+ 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
         debug {
             isDebuggable = true
         }
     }
-
-    // Suppress deprecation warnings from third-party dependencies (e.g. Firebase)
+ 
     afterEvaluate {
         tasks.withType<JavaCompile>().configureEach {
             options.compilerArgs.addAll(listOf("-Xlint:-options", "-Xlint:-deprecation"))
         }
     }
 }
-
+ 
 dependencies {
-    // Required for isCoreLibraryDesugaringEnabled
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
-
+ 
 flutter {
     source = "../.."
 }
+ 

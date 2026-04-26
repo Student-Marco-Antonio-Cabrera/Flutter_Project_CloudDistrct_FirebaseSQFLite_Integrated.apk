@@ -9,6 +9,7 @@ import 'screens/register_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/buy_screen.dart';
+import 'screens/checkout_screen.dart';   // ← added
 import 'screens/thank_you_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/profile_edit_screen.dart';
@@ -17,6 +18,11 @@ import 'screens/toc_screen.dart';
 import 'screens/my_orders_screen.dart';
 import 'screens/privacy_settings_screen.dart';
 import 'screens/product_details_screen.dart';
+import 'screens/admin_dashboard_screen.dart';
+import 'screens/admin/inventory_management_screen.dart';
+import 'screens/admin/admin_orders_screen.dart';
+import 'screens/admin/admin_order_detail_screen.dart';
+import 'screens/age_verification_screen.dart';
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -55,6 +61,7 @@ class App extends StatelessWidget {
           HomeScreen.routeName: (_) => const HomeScreen(),
           CartScreen.routeName: (_) => const CartScreen(),
           BuyScreen.routeName: (_) => const BuyScreen(),
+          CheckoutScreen.routeName: (_) => const CheckoutScreen(),  // ← added
           ThankYouScreen.routeName: (_) => const ThankYouScreen(),
           ProfileScreen.routeName: (_) => const ProfileScreen(),
           ProfileEditScreen.routeName: (_) => const ProfileEditScreen(),
@@ -62,10 +69,21 @@ class App extends StatelessWidget {
           MyOrdersScreen.routeName: (_) => const MyOrdersScreen(),
           PrivacySettingsScreen.routeName: (_) => const PrivacySettingsScreen(),
           ProductDetailsScreen.routeName: (_) => const ProductDetailsScreen(),
+          AdminDashboardScreen.routeName: (_) => const AdminDashboardScreen(),
+          InventoryManagementScreen.routeName: (_) =>
+              const InventoryManagementScreen(),
+          AdminOrdersScreen.routeName: (_) => const AdminOrdersScreen(),
+          AgeVerificationScreen.routeName: (_) => const AgeVerificationScreen(),
         },
         onGenerateRoute: (settings) {
           if (settings.name == '/toc') {
             return MaterialPageRoute(builder: (_) => const TocScreen());
+          }
+          if (settings.name == AdminOrderDetailScreen.routeName) {
+            return MaterialPageRoute(
+              settings: settings,
+              builder: (_) => const AdminOrderDetailScreen(),
+            );
           }
           return null;
         },

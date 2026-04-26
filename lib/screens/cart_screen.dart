@@ -7,11 +7,12 @@ import '../widgets/gradient_scaffold.dart';
 import '../widgets/vape_shop_logo_image.dart';
 import '../screens/login_screen.dart';
 import 'buy_screen.dart';
-import 'home_screen.dart';
+import 'checkout_screen.dart';        // ← added
 
 class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
   static const String routeName = '/cart';
+
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<CartProvider>();
@@ -61,8 +62,8 @@ class CartScreen extends StatelessWidget {
                   _CartSummaryPanel(
                     total: cart.total,
                     onAddMoreProducts: () =>
-                        Navigator.pushNamed(context, HomeScreen.routeName),
-            onBuyNow: () {
+                        Navigator.pushNamed(context, BuyScreen.routeName),   // ← go to shop
+                    onBuyNow: () {
                       final auth = context.read<AuthProvider>();
                       if (!auth.isLoggedIn) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -73,9 +74,8 @@ class CartScreen extends StatelessWidget {
                         Navigator.pushNamed(context, LoginScreen.routeName);
                         return;
                       }
-                      Navigator.pushNamed(context, BuyScreen.routeName);
+                      Navigator.pushNamed(context, CheckoutScreen.routeName); // ← go to checkout
                     },
-
                   ),
                 ],
               ),
@@ -86,6 +86,7 @@ class CartScreen extends StatelessWidget {
 
 class _EmptyCartContent extends StatelessWidget {
   const _EmptyCartContent();
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -118,7 +119,7 @@ class _EmptyCartContent extends StatelessWidget {
                     child: FilledButton.icon(
                       onPressed: () => Navigator.pushReplacementNamed(
                         context,
-                        HomeScreen.routeName,
+                        BuyScreen.routeName,   // ← go to shop
                       ),
                       icon: const Icon(Icons.add_shopping_cart),
                       label: const Text('Add products'),
@@ -143,6 +144,7 @@ class _CartSummaryPanel extends StatelessWidget {
   final double total;
   final VoidCallback onAddMoreProducts;
   final VoidCallback onBuyNow;
+
   @override
   Widget build(BuildContext context) {
     return Container(

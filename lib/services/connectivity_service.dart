@@ -1,55 +1,91 @@
-import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
-enum NetworkStatus { online, offline }
+class ConnectivityService {
+  static final ConnectivityService _instance = ConnectivityService._internal();
+  factory ConnectivityService() => _instance;
+  ConnectivityService._internal();
 
-class ConnectivityService with ChangeNotifier {
-  ConnectivityService() {
-    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((List<ConnectivityResult> results) {
-      final wasOnline = _status == NetworkStatus.online;
-      final result = results.firstOrNull ?? ConnectivityResult.none;
-      _status = _hasInternet(result) ? NetworkStatus.online : NetworkStatus.offline;
-      if (wasOnline != (_status == NetworkStatus.online)) {
-        notifyListeners();
-        debugPrint('🔗 Network: ${_status.name.toUpperCase()}');
-      }
+  final Connectivity _connectivity = Connectivity();
+  List<ConnectivityResult>? _currentStatus;
+  final ValueNotifier<bool> isOnlineNotifier = ValueNotifier<bool>(true);
+
+  /// Initialize connectivity monitoring
+  Future<void> init() async {
+    _currentStatus = await _connectivity.checkConnectivity();
+    _updateNotifier();
+    
+    _connectivity.onConnectivityChanged.listen((List<ConnectivityResult> results) {
+      _currentStatus = results;
+      _updateNotifier();
     });
-    // Initial check
-    unawaited(_checkInitialStatus());
   }
 
-  NetworkStatus _status = NetworkStatus.offline;
-  late final StreamSubscription<List<ConnectivityResult>> _connectivitySubscription;
+  /// Check if currently online (wifi/mobile)
+  bool get isOnline => _isOnline(_currentStatus);
 
-  NetworkStatus get status => _status;
-  bool get isOnline => _status == NetworkStatus.online;
-
-  Future<void> _checkInitialStatus() async {
-    final results = await Connectivity().checkConnectivity();
-    final result = results.isNotEmpty ? results.first : ConnectivityResult.none;
-    _status = _hasInternet(result) ? NetworkStatus.online : NetworkStatus.offline;
-    notifyListeners();
+  /// Future check - wait for connectivity result
+  Future<bool> checkConnectivity() async {
+    _currentStatus = await _connectivity.checkConnectivity();
+    return _isOnline(_currentStatus);
   }
 
-  bool _hasInternet(ConnectivityResult result) {
-    switch (result) {
-      case ConnectivityResult.wifi:
-      case ConnectivityResult.mobile:
-      case ConnectivityResult.ethernet:
-      case ConnectivityResult.bluetooth:
-        return true;
-      case ConnectivityResult.none:
-      case ConnectivityResult.vpn:
-      case ConnectivityResult.other:
-      case ConnectivityResult.satellite:
-        return false;
+  /// Show error dialog if offline
+  Future<bool> requireOnline({
+    required BuildContext context,
+    String? errorTitle,
+    String? errorMessage,
+  }) async {
+    if (isOnline) return true;
+
+    final result = await checkConnectivity();
+    if (result) return true;
+
+    if (context.mounted) {
+      _showOfflineDialog(
+        context,
+        errorTitle ?? 'No Internet Connection',
+        errorMessage ?? 'You need an internet connection to place an order.',
+      );
     }
+    
+    return false;
   }
 
-  @override
+  void _updateNotifier() {
+    isOnlineNotifier.value = _isOnline(_currentStatus);
+  }
+
+  bool _isOnline(List<ConnectivityResult>? results) {
+    if (results == null || results.isEmpty) return false;
+    return results.any((result) => 
+           result == ConnectivityResult.mobile || 
+           result == ConnectivityResult.wifi ||
+           result == ConnectivityResult.ethernet);
+  }
+
+  void _showOfflineDialog(BuildContext context, String title, String message) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Dispose (call from main app dispose)
   void dispose() {
-    _connectivitySubscription.cancel();
-    super.dispose();
+    isOnlineNotifier.dispose();
   }
 }
+
+
+

@@ -1,1 +1,45 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"vapeshop-ecommerce","appId":"1:466494312425:android:74c0f674b1ebf652a6c578","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"vapeshop-ecommerce","configurations":{"android":"1:466494312425:android:74c0f674b1ebf652a6c578","ios":"1:466494312425:ios:aafdb0416b715b92a6c578","macos":"1:466494312425:ios:aafdb0416b715b92a6c578","web":"1:466494312425:web:7297843574919c7fa6c578","windows":"1:466494312425:web:c8d64443c6f55619a6c578"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "vapeshop-ecommerce",
+          "appId": "1:466494312425:android:74c0f674b1ebf652a6c578",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "vapeshop-ecommerce",
+          "configurations": {
+            "android": "1:466494312425:android:74c0f674b1ebf652a6c578",
+            "ios": "1:466494312425:ios:aafdb0416b715b92a6c578",
+            "macos": "1:466494312425:ios:aafdb0416b715b92a6c578",
+            "web": "1:466494312425:web:7297843574919c7fa6c578",
+            "windows": "1:466494312425:web:c8d64443c6f55619a6c578"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "functions": [
+    {
+      "codebase": "default",
+      "disallowLegacyRuntimeConfig": true,
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ],
+      "predeploy": [
+        "npm --prefix \"$RESOURCE_DIR\" run lint"
+      ],
+      "source": "functions"
+    }
+  ]
+}

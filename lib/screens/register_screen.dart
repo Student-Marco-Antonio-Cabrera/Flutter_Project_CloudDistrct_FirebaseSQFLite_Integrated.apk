@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../providers/auth_provider.dart';
+import '../utils/app_error_handler.dart';
+import '../utils/validators.dart';
 import '../widgets/gradient_scaffold.dart';
 import '../widgets/toc_checkbox.dart';
 import '../widgets/vape_shop_logo_image.dart';
 import '../widgets/social_sign_in_buttons.dart';
-import 'home_screen.dart';
-import 'toc_screen.dart';
-
+ 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
   static const String routeName = '/register';
+  
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
-
+ 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
@@ -25,6 +26,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _tocAccepted = false;
+  bool _isLoading = false;
+ 
   @override
   void dispose() {
     _emailController.dispose();
@@ -34,160 +37,105 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _phoneController.dispose();
     super.dispose();
   }
-
-  Future<String?> _promptTwoFactorCode(String? demoCode) async {
-    final codeController = TextEditingController();
-    try {
-      return showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Two-Factor Verification'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (demoCode != null) ...[
-                Text(
-                  'Demo code: $demoCode',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-              ],
-              const Text('Enter your 6-digit verification code.'),
-              const SizedBox(height: 10),
-              TextField(
-                controller: codeController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Verification code',
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, codeController.text),
-              child: const Text('Verify'),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      codeController.dispose();
-    }
-  }
-
-  Future<bool> _handleTwoFactorIfNeeded(AuthProvider auth) async {
-    if (!auth.isTwoFactorVerificationRequired) return true;
-    final enteredCode = await _promptTwoFactorCode(
-      auth.pendingTwoFactorCodeForDemo,
-    );
-    if (enteredCode == null) {
-      auth.cancelPendingTwoFactorLogin();
-      return false;
-    }
-    final verified = await auth.verifyPendingTwoFactorCode(enteredCode);
-    if (!verified) {
-      auth.cancelPendingTwoFactorLogin();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(auth.errorMessage ?? 'Invalid verification code.'),
-          ),
-        );
-      }
-      return false;
-    }
-    return true;
-  }
-
+ 
   Future<void> _register() async {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    
     if (!_tocAccepted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please accept the Terms and Conditions')),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text('Please accept Terms & Conditions')));
       return;
     }
+ 
     if (!_formKey.currentState!.validate()) return;
+ 
+    setState(() => _isLoading = true);
     final auth = context.read<AuthProvider>();
-    final ok = await auth.register(
-      email: _emailController.text.trim(),
-      password: _passwordController.text,
-      displayName: _displayNameController.text.trim(),
-      phone: _phoneController.text.trim().isEmpty
-          ? null
-          : _phoneController.text.trim(),
-    );
-    if (!mounted) return;
-    if (ok) {
-      Navigator.of(context).pushReplacementNamed(HomeScreen.routeName);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            auth.errorMessage ??
-                'Registration failed. Check your details and try again.',
-          ),
-        ),
+ 
+    try {
+      final success = await auth.register(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        displayName: _displayNameController.text.trim(),
+        phone: _phoneController.text.trim().isNotEmpty ? _phoneController.text.trim() : null,
       );
+
+      if (!mounted) return;
+      if (success) {
+        Navigator.pushReplacementNamed(context, '/home');
+      } else {
+        messenger.showSnackBar(SnackBar(content: Text(auth.errorMessage ?? 'Registration failed')));
+      }
+    } catch (e) {
+      AppErrorHandler.showErrorSnackBar(context, e);
+    } finally {
+      setState(() => _isLoading = false);
     }
   }
-
+ 
   Future<void> _signInWithGoogle() async {
-    if (!_tocAccepted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please accept the Terms and Conditions')),
-      );
-      return;
-    }
-    final auth = context.read<AuthProvider>();
-    final ok = await auth.signInWithGoogle();
     if (!mounted) return;
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(auth.errorMessage ?? 'Google sign-in was cancelled.'),
-        ),
-      );
-      return;
-    }
-    final verified = await _handleTwoFactorIfNeeded(auth);
-    if (!mounted || !verified) return;
-    Navigator.of(context).pushReplacementNamed(HomeScreen.routeName);
-  }
-
-  Future<void> _signInWithFacebook() async {
+    final messenger = ScaffoldMessenger.of(context);
+    
     if (!_tocAccepted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please accept the Terms and Conditions')),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text('Please accept Terms & Conditions')));
       return;
     }
+ 
+    setState(() => _isLoading = true);
     final auth = context.read<AuthProvider>();
-    final ok = await auth.signInWithFacebook();
-    if (!mounted) return;
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(auth.errorMessage ?? 'Facebook sign-in was cancelled.'),
-        ),
-      );
-      return;
+ 
+    try {
+      final success = await auth.signInWithGoogle();
+      if (!mounted) return;
+      if (success) {
+        Navigator.pushReplacementNamed(context, '/home');
+      } else {
+        messenger.showSnackBar(SnackBar(content: Text(auth.errorMessage ?? 'Google sign-in cancelled')));
+      }
+    } catch (e) {
+      AppErrorHandler.showErrorSnackBar(context, e);
+    } finally {
+      setState(() => _isLoading = false);
     }
-    final verified = await _handleTwoFactorIfNeeded(auth);
-    if (!mounted || !verified) return;
-    Navigator.of(context).pushReplacementNamed(HomeScreen.routeName);
   }
-
+ 
+  bool _isValidEmail(String email) {
+    return RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email);
+  }
+ 
+  int _getPasswordStrength(String password) {
+    int score = 0;
+    if (password.length >= 8) score++;
+    if (password.contains(RegExp(r'[A-Z]'))) score++;
+    if (password.contains(RegExp(r'[0-9]'))) score++;
+    if (password.contains(RegExp(r'[!@#$%^&*]'))) score++;
+    return score.clamp(0, 4);
+  }
+ 
+  Color _passwordStrengthColor(int strength) => switch (strength) {
+        0 => Colors.red,
+        1 => Colors.orange,
+        2 => Colors.yellow,
+        3 => Colors.lightGreen,
+        4 => Colors.green,
+        _ => Colors.red,
+      };
+ 
+  String _passwordStrengthText(int strength) => switch (strength) {
+        0 => 'Too weak',
+        1 => 'Weak',
+        2 => 'Fair',
+        3 => 'Good',
+        4 => 'Strong',
+        _ => 'Too weak',
+      };
+ 
   @override
   Widget build(BuildContext context) {
     return GradientScaffold(
       appBar: AppBar(
-        title: const Text('Register'),
+        title: const Text('Create Account'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
@@ -204,31 +152,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 16),
-                      const Center(
-                        child: VapeShopLogoImage(maxWidth: 220, maxHeight: 110),
-                      ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 32),
+                      const Center(child: VapeShopLogoImage()),
+                      const SizedBox(height: 32),
                       TextFormField(
                         controller: _displayNameController,
                         decoration: const InputDecoration(
-                          labelText: 'Display Name',
+                          labelText: 'Full Name',
                           prefixIcon: Icon(Icons.person_outline),
+                          border: OutlineInputBorder(),
                         ),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Enter name' : null,
+                        validator: (value) => (value ?? '').trim().isEmpty 
+                            ? 'Please enter your full name' 
+                            : null,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
                         decoration: const InputDecoration(
-                          labelText: 'Email',
+                          labelText: 'Email Address',
                           prefixIcon: Icon(Icons.email_outlined),
+                          border: OutlineInputBorder(),
                         ),
-                        validator: (v) => v == null || v.trim().isEmpty
-                            ? 'Enter email'
-                            : null,
+                        validator: (value) {
+                          if ((value ?? '').trim().isEmpty) return 'Enter email';
+                          if (!_isValidEmail(value!.trim())) return 'Invalid email';
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -238,14 +189,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           labelText: 'Password',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscurePassword ? Icons.visibility : Icons.visibility_off,
-                            ),
+                            icon: Icon(_obscurePassword 
+                                ? Icons.visibility 
+                                : Icons.visibility_off),
                             onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                           ),
+                          border: const OutlineInputBorder(),
                         ),
-                        validator: (v) =>
-                            v == null || v.isEmpty ? 'Enter password' : null,
+                        validator: Validators.validatePassword,
+                      ),
+                      Container(
+                        margin: const EdgeInsets.only(top: 8, left: 16, right: 16),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.black26,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Password Strength', 
+                                style: TextStyle(color: Colors.white70)),
+                            LinearProgressIndicator(
+                              value: _getPasswordStrength(_passwordController.text) / 4.0,
+                              backgroundColor: Colors.white24,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                _passwordStrengthColor(_getPasswordStrength(_passwordController.text)),
+                              ),
+                            ),
+                            Text(
+                              _passwordStrengthText(_getPasswordStrength(_passwordController.text)),
+                              style: const TextStyle(color: Colors.white70),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -253,17 +230,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         obscureText: _obscureConfirmPassword,
                         decoration: InputDecoration(
                           labelText: 'Confirm Password',
-                          prefixIcon: const Icon(Icons.lock_outline),
+                          prefixIcon: const Icon(Icons.lock_outlined),
                           suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscureConfirmPassword ? Icons.visibility : Icons.visibility_off,
-                            ),
-                            onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                            icon: Icon(_obscureConfirmPassword 
+                                ? Icons.visibility 
+                                : Icons.visibility_off),
+                            onPressed: () => setState(() => 
+                                _obscureConfirmPassword = !_obscureConfirmPassword),
                           ),
+                          border: const OutlineInputBorder(),
                         ),
-                        validator: (v) {
-                          if (v == null || v.isEmpty) return 'Confirm password';
-                          if (v != _passwordController.text) {
+                        validator: (value) {
+                          if ((value ?? '').isEmpty) return 'Please confirm password';
+                          if (value != _passwordController.text) {
                             return 'Passwords do not match';
                           }
                           return null;
@@ -274,45 +253,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         controller: _phoneController,
                         keyboardType: TextInputType.phone,
                         decoration: const InputDecoration(
-                          labelText: 'Phone (optional)',
+                          labelText: 'Phone Number (optional)',
                           prefixIcon: Icon(Icons.phone_outlined),
+                          border: OutlineInputBorder(),
                         ),
+                        validator: Validators.validatePHPhone,
                       ),
                       const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _register,
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 12),
-                          child: Text('Register'),
+                      SizedBox(
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: _isLoading ? null : _register,
+                          child: _isLoading 
+                              ? const CircularProgressIndicator()
+                              : const Text('Create Account'),
                         ),
                       ),
-                      SocialSignInButtons(
-                        onGooglePressed: _signInWithGoogle,
-                        onFacebookPressed: _signInWithFacebook,
-                      ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
+                      SocialSignInButtons(onGooglePressed: _signInWithGoogle),
+                      const SizedBox(height: 16),
                       TextButton(
                         onPressed: () => Navigator.pop(context),
-                        child: const Text('Already have an account? Login'),
+                        child: const Text('Already have account? Sign In'),
                       ),
                     ],
                   ),
                 ),
               ),
             ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-                child: TocCheckbox(
-                  value: _tocAccepted,
-                  onChanged: (v) => setState(() => _tocAccepted = v ?? false),
-                  message: 'By registering you agree to our',
-                  onTocTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const TocScreen()),
-                  ),
-                ),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: TocCheckbox(
+                value: _tocAccepted,
+                onChanged: (value) => setState(() => _tocAccepted = value ?? false),
+                message: 'By registering you agree to our',
+                onTocTap: () {},
               ),
             ),
           ],

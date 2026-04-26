@@ -3,7 +3,9 @@ import '../theme/app_theme.dart';
 import '../widgets/vape_shop_logo_image.dart';
 import '../widgets/app_footer.dart';
 import 'login_screen.dart';
-import 'home_screen.dart';
+import 'buy_screen.dart';        // ← changed from home_screen
+import 'age_verification_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../providers/auth_provider.dart';
 
@@ -20,15 +22,22 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(seconds: 5), _navigate);
+    Future.delayed(const Duration(seconds: 5), () => _navigate());
   }
 
-  void _navigate() {
+  Future<void> _navigate() async {
     if (_hasNavigated || !mounted) return;
     _hasNavigated = true;
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final ageVerified = prefs.getBool('ageVerified') ?? false;
+    if (!ageVerified) {
+      Navigator.of(context).pushReplacementNamed(AgeVerificationScreen.routeName);
+      return;
+    }
     final auth = context.read<AuthProvider>();
     Navigator.of(context).pushReplacementNamed(
-      auth.isLoggedIn ? HomeScreen.routeName : LoginScreen.routeName,
+      auth.isLoggedIn ? BuyScreen.routeName : LoginScreen.routeName,  // ← changed
     );
   }
 
@@ -40,7 +49,7 @@ class _SplashScreenState extends State<SplashScreen> {
           listener: (context, state) {
             final auth = context.read<AuthProvider>();
             if (!_hasNavigated && !auth.isLoading && auth.errorMessage == null) {
-              Future.delayed(const Duration(milliseconds: 500), _navigate);
+              Future.delayed(const Duration(milliseconds: 500), () => _navigate());
             }
           },
           builder: (context, state) {

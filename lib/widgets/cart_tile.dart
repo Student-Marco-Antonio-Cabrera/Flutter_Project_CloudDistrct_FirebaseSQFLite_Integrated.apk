@@ -106,41 +106,42 @@ class CartTile extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            if (flavors.length > 1)
-              DropdownButtonFormField<String>(
-                key: ValueKey('${item.productId}_${item.flavor}'),
-                initialValue: item.flavor,
-                decoration: InputDecoration(
-                  isDense: true,
-                  filled: true,
-                  fillColor: inputFillColor,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
+              if (flavors.length > 1)
+                DropdownButtonFormField<String>(
+                  key: ValueKey('${item.productId}_${item.flavor}'),
+                  initialValue: flavors.any((f) => f == item.flavor) ? item.flavor : null,
+                  hint: const Text('Select flavor'),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: true,
+                    fillColor: inputFillColor,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                style: TextStyle(color: onSurface, fontWeight: FontWeight.w500),
-                items: flavors
-                    .map(
-                      (f) => DropdownMenuItem(
-                        value: f,
-                        child: Text(
-                          f,
-                          style: TextStyle(
-                            color: onSurface,
-                            fontWeight: FontWeight.w500,
+                  style: TextStyle(color: onSurface, fontWeight: FontWeight.w500),
+                  items: flavors.toSet().toList()
+                      .map(
+                        (f) => DropdownMenuItem(
+                          value: f,
+                          child: Text(
+                            f,
+                            style: TextStyle(
+                              color: onSurface,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) onUpdateFlavor(index, v);
-                },
-              )
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) onUpdateFlavor(index, v);
+                  },
+                )
             else
               Container(
                 padding: const EdgeInsets.symmetric(

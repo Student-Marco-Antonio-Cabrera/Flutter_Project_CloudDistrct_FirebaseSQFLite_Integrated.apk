@@ -120,50 +120,38 @@ class HomeScreen extends StatelessWidget {
       body: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Products',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    const crossAxisCount = 2;
-                    const spacing = 12.0;
-                    final itemWidth =
-                        (constraints.maxWidth -
-                            ((crossAxisCount - 1) * spacing)) /
-                        crossAxisCount;
-                    final childAspectRatio = _cardAspectRatio(itemWidth);
-                    return GridView.builder(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      physics: const BouncingScrollPhysics(),
-                      itemCount: mockProducts.length,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: crossAxisCount,
-                        crossAxisSpacing: spacing,
-                        mainAxisSpacing: spacing,
-                        childAspectRatio: childAspectRatio,
-                      ),
-                      itemBuilder: (context, index) {
-                        final product = mockProducts[index];
-                        return ProductCard(
-                          product: product,
-                          onAddToCart: (CartItem item) => addToCartFeedback(item),
-                        );
-                      },
+          // Removed "Products" Text and SizedBox. Reduced top padding for tighter fit.
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const crossAxisCount = 2;
+                const spacing = 12.0;
+                final itemWidth =
+                    (constraints.maxWidth -
+                        ((crossAxisCount - 1) * spacing)) /
+                    crossAxisCount;
+                final childAspectRatio = _cardAspectRatio(itemWidth);
+                return GridView.builder(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: mockProducts.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: crossAxisCount,
+                    crossAxisSpacing: spacing,
+                    mainAxisSpacing: spacing,
+                    childAspectRatio: childAspectRatio,
+                  ),
+                  itemBuilder: (context, index) {
+                    final product = mockProducts[index];
+                    return ProductCard(
+                      product: product,
+                      onAddToCart: (CartItem item) => addToCartFeedback(item),
                     );
                   },
-                ),
-              ),
-            ],
+                );
+              },
+            ),
           ),
         ),
       ),

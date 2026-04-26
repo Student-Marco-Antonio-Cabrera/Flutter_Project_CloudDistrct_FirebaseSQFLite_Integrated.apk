@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Products: public read, admin/seller write
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if request.auth != null 
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'seller'];
+    }
+    
+    // User documents (profiles with roles)
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // User-specific data with admin access to orders
+    match /users/{userId} {
+      match /orders/{orderId} {
+        // Owners full access
+        allow read, create, update, delete: if request.auth != null 
+          && request.auth.uid == userId;
+        
+        // Admin/seller: read all orders, update status only
+        allow read: if request.auth != null 
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'seller'];
+        
+        allow update: if request.auth != null 
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'seller']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      }
+      
+      match /cart/{itemId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      match /addresses/{addressId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+  }
+  
+  // Collection group queries for admin (orders across all users)
+  match /{document=**}/orders/{orderId} {
+    allow read: if request.auth != null 
+      && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+      && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'seller'];
+  }
+}

@@ -12,7 +12,12 @@
           "package_name": "com.example.cloud_district_vapeshop2"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "466494312425-rb2u20e4pq5hdt57lkv152hb4ju20t4d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyD4bbzM0xJl_C43Mvt2qMCRiawn-NcVXJU"
@@ -20,7 +25,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "466494312425-rb2u20e4pq5hdt57lkv152hb4ju20t4d.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "466494312425-etqlle8bj9mvaukirncq7fum08cb98fv.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.vapeshop"
+              }
+            }
+          ]
         }
       }
     },
@@ -31,7 +48,28 @@
           "package_name": "com.example.vapeshop"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "466494312425-7a5i6v3r6vqe0r24gi14bp4s9nm0l1kf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.vapeshop",
+            "certificate_hash": "86636ecf23eb0b51c24309e0fb30c9b7bdc676e1"
+          }
+        },
+        {
+          "client_id": "466494312425-evfrrsvtf0m1fv0u8ic34844kb845ahb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.vapeshop",
+            "certificate_hash": "d5b6c4e6e2764489d819440f2e2a4efffcdf1aac"
+          }
+        },
+        {
+          "client_id": "466494312425-rb2u20e4pq5hdt57lkv152hb4ju20t4d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyD4bbzM0xJl_C43Mvt2qMCRiawn-NcVXJU"
@@ -39,7 +77,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "466494312425-rb2u20e4pq5hdt57lkv152hb4ju20t4d.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "466494312425-etqlle8bj9mvaukirncq7fum08cb98fv.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.vapeshop"
+              }
+            }
+          ]
         }
       }
     }

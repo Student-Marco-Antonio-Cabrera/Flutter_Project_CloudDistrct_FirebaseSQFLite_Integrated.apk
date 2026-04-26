@@ -1,73 +1,183 @@
-import 'dart:convert';
-
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import '../utils/constants.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '../models/cart_item.dart';
 import '../models/order.dart';
-import '../repositories/order_repository.dart';
-import '../services/database_service.dart';
-
-const _keyOrders = 'vapeshop_orders';
+import 'auth_provider.dart';
 
 class OrderProvider extends Cubit<int> {
-  OrderProvider(
-    this._prefs, {
-    DatabaseService? databaseService,
-    OrderRepository? orderRepository,
-  })  : _databaseService = databaseService ?? DatabaseService.instance,
-        _orderRepository = orderRepository ?? OrderRepository(),
+  OrderProvider({required AuthProvider authProvider})
+      : _authProvider = authProvider,
         super(0) {
-    _ready = _loadOrders();
+    _authSubscription = authProvider.stream.listen((_) => _syncOrders());
+    _syncOrders();
   }
 
-  final SharedPreferences _prefs;
-  final DatabaseService _databaseService;
-  final OrderRepository _orderRepository;
-  late final Future<void> _ready;
+  final AuthProvider _authProvider;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  StreamSubscription<int>? _authSubscription;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _ordersStreamSubscription;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _adminOrdersStreamSubscription;
+
   final List<Order> _orders = [];
+  DocumentSnapshot? _lastUserOrderDoc;
+  bool _hasMoreUserOrders = true;
+  final List<Order> _adminOrders = [];
+  final Map<String, String> _adminOrderOwners = {};
 
-  List<Order> get orders {
-    final sorted = List<Order>.from(_orders);
-    sorted.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return List.unmodifiable(sorted);
-  }
+  final List<DateTime> _lastOrderTimestamps = [];
+  
+  List<Order> get orders => List.unmodifiable(_getSortedOrders(_orders));
+  bool get hasMoreUserOrders => _hasMoreUserOrders;
+  List<Order> get adminOrders => List.unmodifiable(_getSortedOrders(_adminOrders));
+
+  String? ownerUserIdForOrder(String orderId) => _adminOrderOwners[orderId];
 
   List<Order> ordersForEmail(String email) {
     final normalized = email.trim().toLowerCase();
     return orders
-        .where(
-          (order) => order.customerEmail.trim().toLowerCase() == normalized,
-        )
+        .where((o) => o.customerEmail.trim().toLowerCase() == normalized)
         .toList();
   }
 
-  Future<void> _loadOrders() async {
-    final storedOrders = await _databaseService.getOrders();
-    if (storedOrders.isNotEmpty) {
-      _orders
-        ..clear()
-        ..addAll(storedOrders);
+  List<Order> _getSortedOrders(List<Order> list) {
+    final sorted = List<Order>.from(list);
+    sorted.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return sorted;
+  }
+
+  Future<void> _syncOrders() async {
+    final user = _authProvider.user;
+    if (user == null) {
+      _resetOrdersState();
       _notify();
       return;
     }
-
-    final legacyOrders = _readLegacyOrders();
-    _orders
-      ..clear()
-      ..addAll(legacyOrders);
-
-    if (legacyOrders.isNotEmpty) {
-      await _databaseService.replaceOrders(legacyOrders);
-      await _prefs.remove(_keyOrders);
+    _loadOrders(user.id);
+    if (user.isAdminOrSeller) {
+      _streamAdminOrders();
     }
-
-    _notify();
   }
 
+  void _resetOrdersState() {
+    _orders.clear();
+    _lastUserOrderDoc = null;
+    _hasMoreUserOrders = true;
+    _adminOrders.clear();
+    _adminOrderOwners.clear();
+    _ordersStreamSubscription?.cancel();
+    _adminOrdersStreamSubscription?.cancel();
+  }
+
+  void _loadOrders(String uid) {
+    _ordersStreamSubscription?.cancel();
+    _orders.clear();
+    _lastUserOrderDoc = null;
+    _hasMoreUserOrders = true;
+
+    _ordersStreamSubscription = _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('orders')
+        .orderBy('createdAt', descending: true)
+        .limit(kDefaultPageSize)
+        .snapshots()
+        .listen(
+      (snapshot) {
+        _orders.clear();
+        for (final doc in snapshot.docs) {
+          _orders.add(Order.fromJson({
+            'id': doc.id,
+            ...doc.data(),
+          }));
+        }
+        _notify();
+      },
+      onError: (Object error, StackTrace stack) {
+        debugPrint('Orders stream error: $error');
+        _notify();
+      },
+    );
+  }
+
+  Future<bool> loadMoreUserOrders(String uid) async {
+    if (!_hasMoreUserOrders || _lastUserOrderDoc == null) return false;
+
+    try {
+      final snapshot = await _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('orders')
+          .orderBy('createdAt', descending: true)
+          .startAfterDocument(_lastUserOrderDoc!)
+          .limit(kDefaultPageSize)
+          .get();
+
+      _lastUserOrderDoc = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
+      _hasMoreUserOrders = snapshot.docs.isNotEmpty;
+
+      for (final doc in snapshot.docs) {
+        _orders.add(Order.fromJson({
+          'id': doc.id,
+          ...doc.data(),
+        }));
+      }
+      _notify();
+      return true;
+    } catch (e) {
+      debugPrint('Load more orders error: $e');
+      return false;
+    }
+  }
+
+  void _streamAdminOrders() {
+    _adminOrdersStreamSubscription?.cancel();
+    _adminOrders.clear();
+    _adminOrderOwners.clear();
+
+    _adminOrdersStreamSubscription = _firestore
+        .collectionGroup('orders')
+        .orderBy('createdAt', descending: true)
+        .limit(kAdminOrdersLimit)
+        .snapshots()
+        .listen(
+      (snapshot) {
+        _adminOrders.clear();
+        _adminOrderOwners.clear();
+        for (final doc in snapshot.docs) {
+          final data = doc.data();
+          _adminOrders.add(Order.fromJson({
+            'id': doc.id,
+            ...data,
+          }));
+          final ownerUid = doc.reference.parent.parent?.id;
+          if (ownerUid != null) {
+            _adminOrderOwners[doc.id] = ownerUid;
+          }
+        }
+        _notify();
+      },
+      onError: (Object error, StackTrace stack) {
+        debugPrint('Admin orders error: $error');
+        _notify();
+      },
+    );
+  }
+
+  Future<void> loadAllOrders() async {
+    final user = _authProvider.user;
+    if (user == null || !user.isAdminOrSeller) return;
+    _streamAdminOrders();
+  }
+
+  /// Places a new order. Payment status is set to 'pending' by default.
   Future<Order> placeOrder({
     required String customerEmail,
+    String? customerPhone,
     required List<CartItem> items,
     required double subtotal,
     required double shippingFee,
@@ -77,14 +187,28 @@ class OrderProvider extends Cubit<int> {
     required String shippingMethod,
     required String deliveryAddress,
     String? notes,
+    String paymentStatus = 'pending',
+    String? paymentLinkId,
   }) async {
-    await _ready;
+    final authUser = firebase_auth.FirebaseAuth.instance.currentUser;
+    if (authUser == null) throw Exception('Must be logged in');
+
+    _enforceRateLimit();
+
+    customerEmail = customerEmail.trim().toLowerCase();
+    customerPhone = customerPhone?.trim();
+    deliveryAddress = deliveryAddress.trim();
+    notes = notes?.trim();
+
     final timestamp = DateTime.now();
+    final orderId = _buildOrderId(timestamp);
+    
     final order = Order(
-      id: _buildOrderId(timestamp),
-      customerEmail: customerEmail.trim().toLowerCase(),
+      id: orderId,
+      customerEmail: customerEmail,
+      customerPhone: customerPhone,
       createdAt: timestamp,
-      items: items.map((item) => item.copyWith()).toList(),
+      items: List<CartItem>.from(items.map((i) => i.copyWith())),
       subtotal: subtotal,
       shippingFee: shippingFee,
       discount: discount,
@@ -92,64 +216,105 @@ class OrderProvider extends Cubit<int> {
       paymentMethod: paymentMethod,
       shippingMethod: shippingMethod,
       deliveryAddress: deliveryAddress,
-      notes: notes == null || notes.trim().isEmpty ? null : notes.trim(),
+      notes: notes?.isNotEmpty == true ? notes : null,
+      paymentStatus: paymentStatus,
+      paymentLinkId: paymentLinkId,
     );
-    _orders.insert(0, order);
-    final authUser = firebase_auth.FirebaseAuth.instance.currentUser;
-    if (authUser != null) {
-      await _orderRepository.saveOrder(authUser: authUser, order: order);
-    } else {
-      await _databaseService.insertOrder(order);  // Fallback for anonymous
-    }
+
+    await _firestore.runTransaction((transaction) async {
+      for (final item in order.items) {
+        final productSnap = await transaction.get(
+          _firestore.collection('products').doc(item.productId),
+        );
+        if (!productSnap.exists) {
+          throw Exception('Product ${item.productName} not found');
+        }
+        final stock = (productSnap.data()?['stock'] as num?)?.toInt() ?? 0;
+        if (stock < item.quantity) {
+          throw Exception('Sorry, only $stock ${item.productName} available');
+        }
+      }
+
+      for (final item in order.items) {
+        transaction.update(
+          _firestore.collection('products').doc(item.productId),
+          {'stock': FieldValue.increment(-item.quantity)},
+        );
+      }
+
+      transaction.set(
+        _firestore.collection('users').doc(authUser.uid).collection('orders').doc(orderId),
+        order.toJson(),
+      );
+    });
+
+    _recordOrderTimestamp();
     _notify();
     return order;
   }
 
-  Future<void> advanceOrderStatus(String orderId) async {
-    await _ready;
-    final index = _orders.indexWhere((order) => order.id == orderId);
-    if (index < 0) return;
-    final current = _orders[index];
-    if (current.status == OrderStatus.delivered) return;
-    final nextStatus = OrderStatusX.fromJsonValue(OrderStatus.values[current.status.index + 1].name);
-    _orders[index] = current.copyWith(status: nextStatus);
-    final authUser = firebase_auth.FirebaseAuth.instance.currentUser;
-    if (authUser != null) {
-      await _orderRepository.updateOrderStatus(
-        authUser: authUser, orderId: orderId, status: nextStatus);
-    } else {
-      await _databaseService.updateOrderStatus(orderId, nextStatus);
+  void _enforceRateLimit() {
+    final now = DateTime.now();
+    _lastOrderTimestamps.removeWhere((t) => now.difference(t) > kOrderRateLimitDuration);
+    if (_lastOrderTimestamps.length >= kMaxOrdersPerMinute) {
+      throw Exception('Too many orders. Wait 1 minute.');
     }
-    _notify();
   }
 
-  List<Order> _readLegacyOrders() {
-    final json = _prefs.getString(_keyOrders);
-    if (json == null) return [];
+  void _recordOrderTimestamp() => _lastOrderTimestamps.add(DateTime.now());
+
+  /// Updates the payment status of an order (admin only).
+  Future<void> updatePaymentStatus(String orderId, String userId, String status) async {
+    final user = _authProvider.user;
+    if (user == null || !user.isAdminOrSeller) throw Exception('Admin required');
 
     try {
-      final list = jsonDecode(json) as List<dynamic>;
-      return list
-          .map((entry) => Order.fromJson(entry as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return [];
+      await _firestore
+          .collection('users')
+          .doc(userId)
+          .collection('orders')
+          .doc(orderId)
+          .update({'paymentStatus': status});
+    } catch (e) {
+      debugPrint('Update payment status failed: $e');
+      rethrow;
     }
   }
 
-  static String _buildOrderId(DateTime timestamp) {
-    final year = timestamp.year;
-    final month = timestamp.month.toString().padLeft(2, '0');
-    final day = timestamp.day.toString().padLeft(2, '0');
-    final suffix = (timestamp.millisecondsSinceEpoch % 1000000)
-        .toString()
-        .padLeft(6, '0');
-    return 'CD-$year$month$day-$suffix';
+  Future<void> updateOrderStatus(String orderId, String userId, OrderStatus status) async {
+    final user = _authProvider.user;
+    if (user == null || !user.isAdminOrSeller) throw Exception('Admin required');
+
+    try {
+      await _firestore
+          .collection('users')
+          .doc(userId)
+          .collection('orders')
+          .doc(orderId)
+          .update({'status': status.name});
+    } catch (e) {
+      debugPrint('Update status failed: $e');
+      rethrow;
+    }
+  }
+
+  static String _buildOrderId(DateTime t) {
+    final month = t.month.toString().padLeft(2, '0');
+    final day = t.day.toString().padLeft(2, '0');
+    final suffix = (t.millisecondsSinceEpoch % 1000000).toString().padLeft(6, '0');
+    return 'CD-${t.year}$month$day-$suffix';
   }
 
   void _notify() {
     if (isClosed) return;
     emit(state + 1);
   }
-}
 
+  @override
+  Future<void> close() async {
+    await _ordersStreamSubscription?.cancel();
+    await _adminOrdersStreamSubscription?.cancel();
+    await _authSubscription?.cancel();
+    return super.close();
+  }
+}

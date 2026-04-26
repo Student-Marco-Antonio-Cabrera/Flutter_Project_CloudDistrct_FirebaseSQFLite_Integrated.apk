@@ -4,37 +4,39 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import '../providers/auth_provider.dart';
 import '../providers/user_profile_provider.dart';
+import '../utils/app_error_handler.dart';
+import '../utils/validators.dart';
 import '../widgets/gradient_scaffold.dart';
-
+ 
 class ProfileEditScreen extends StatefulWidget {
   const ProfileEditScreen({super.key});
   static const String routeName = '/profile/edit';
   @override
   State<ProfileEditScreen> createState() => _ProfileEditScreenState();
 }
-
+ 
 class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final _formKey = GlobalKey<FormState>();
   final _displayNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _imagePicker = ImagePicker();
+ 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _fillForm());
   }
-
+ 
   void _fillForm() {
     final auth = context.read<AuthProvider>();
     final profile = context.read<UserProfileProvider>();
-    _displayNameController.text =
-        profile.displayName ?? auth.user?.displayName ?? '';
+    _displayNameController.text = profile.displayName ?? auth.user?.displayName ?? '';
     _emailController.text = auth.user?.email ?? '';
     _phoneController.text = profile.phone ?? auth.user?.phone ?? '';
     setState(() {});
   }
-
+ 
   @override
   void dispose() {
     _displayNameController.dispose();
@@ -42,8 +44,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     _phoneController.dispose();
     super.dispose();
   }
-
+ 
   Future<void> _pickImage() async {
+    final messenger = ScaffoldMessenger.of(context);
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (context) => SafeArea(
@@ -53,39 +56,52 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             ListTile(
               leading: const Icon(Icons.photo_library),
               title: const Text('Gallery'),
-              onTap: () => Navigator.pop(context, ImageSource.gallery),
+              onTap: () => Navigator.of(context).pop(ImageSource.gallery),
             ),
             ListTile(
               leading: const Icon(Icons.camera_alt),
               title: const Text('Camera'),
-              onTap: () => Navigator.pop(context, ImageSource.camera),
+              onTap: () => Navigator.of(context).pop(ImageSource.camera),
             ),
           ],
         ),
       ),
     );
     if (source == null || !mounted) return;
-    final file = await _imagePicker.pickImage(source: source);
-    if (file != null && mounted) {
-      await context.read<UserProfileProvider>().setProfileImage(file.path);
+ 
+    final profileProvider = context.read<UserProfileProvider>();
+    try {
+      final file = await _imagePicker.pickImage(source: source);
+      if (file != null && mounted) {
+        await profileProvider.setProfileImage(file.path);
+        messenger.showSnackBar(const SnackBar(content: Text('Profile picture updated')));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      AppErrorHandler.showErrorSnackBar(context, e);
     }
   }
-
+ 
   Future<void> _save() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+ 
     if (!_formKey.currentState!.validate()) return;
-    await context.read<UserProfileProvider>().updateProfile(
-      displayName: _displayNameController.text.trim(),
-      phone: _phoneController.text.trim().isEmpty
-          ? null
-          : _phoneController.text.trim(),
-    );
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Profile updated')));
-    Navigator.pop(context);
+ 
+    final profileProvider = context.read<UserProfileProvider>();
+    try {
+      await profileProvider.updateProfile(
+        displayName: _displayNameController.text.trim(),
+        phone: _phoneController.text.trim().isEmpty ? null : _phoneController.text.trim(),
+      );
+      messenger.showSnackBar(const SnackBar(content: Text('Profile updated')));
+      navigator.pop();
+    } catch (e) {
+      if (!mounted) return;
+      AppErrorHandler.showErrorSnackBar(context, e);
+    }
   }
-
+ 
   @override
   Widget build(BuildContext context) {
     final profile = context.watch<UserProfileProvider>();
@@ -115,11 +131,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                           ? FileImage(File(profile.profileImagePath!))
                           : null,
                       child: profile.profileImagePath == null
-                          ? const Icon(
-                              Icons.add_a_photo,
-                              size: 40,
-                              color: Colors.white70,
-                            )
+                          ? const Icon(Icons.add_a_photo, size: 40, color: Colors.white70)
                           : null,
                     ),
                   ),
@@ -138,8 +150,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     labelText: 'Display Name',
                     prefixIcon: Icon(Icons.person_outline),
                   ),
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Enter name' : null,
+                  validator: (v) => v == null || v.trim().isEmpty ? 'Enter name' : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -159,6 +170,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     labelText: 'Phone',
                     prefixIcon: Icon(Icons.phone_outlined),
                   ),
+                  validator: Validators.validatePHPhone,
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
@@ -176,3 +188,4 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     );
   }
 }
+ 

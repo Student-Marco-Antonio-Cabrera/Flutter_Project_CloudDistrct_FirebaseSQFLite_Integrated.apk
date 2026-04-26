@@ -36,12 +36,10 @@ class LocalToFirestoreMigrationService {
     try {
       final profile = await _databaseService.getUserProfile(email);
       final cartItems = await _databaseService.getCartItems();
-      final orders = (await _databaseService.getOrders())
-          .where((order) => order.customerEmail.trim().toLowerCase() == email)
-          .toList(growable: false);
+      final orders = <Order>[]; // Orders Firestore-only - no local migration needed
 
       final operationCount =
-          2 + (profile?.addresses.length ?? 0) + cartItems.length + orders.length;
+          2 + (profile?.addresses.length ?? 0) + cartItems.length;
       if (operationCount > 450) {
         throw StateError(
           'Migration requires $operationCount Firestore writes. '
@@ -81,13 +79,7 @@ class LocalToFirestoreMigrationService {
         );
       }
 
-      for (final order in orders) {
-        batch.set(
-          _firestore.doc(FirestorePaths.order(authUser.uid, order.id)),
-          FirestoreMappers.orderDocument(order, userId: authUser.uid),
-          SetOptions(merge: true),
-        );
-      }
+      // No local orders to migrate (Firestore-only per spec)
 
       batch.set(
         migrationRef,

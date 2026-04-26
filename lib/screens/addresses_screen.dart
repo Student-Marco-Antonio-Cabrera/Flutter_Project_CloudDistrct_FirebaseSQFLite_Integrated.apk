@@ -4,11 +4,11 @@ import '../models/address.dart';
 import '../providers/user_profile_provider.dart';
 import '../services/address_service.dart';
 import '../widgets/gradient_scaffold.dart';
-
+ 
 class AddressesScreen extends StatelessWidget {
   const AddressesScreen({super.key});
   static const String routeName = '/addresses';
-
+ 
   @override
   Widget build(BuildContext context) {
     final profile = context.watch<UserProfileProvider>();
@@ -86,7 +86,7 @@ class AddressesScreen extends StatelessWidget {
       ),
     );
   }
-
+ 
   static void _showAddressForm(
     BuildContext context, {
     required UserProfileProvider profile,
@@ -107,45 +107,45 @@ class AddressesScreen extends StatelessWidget {
     );
   }
 }
-
+ 
 // ── Address form as its own StatefulWidget ────────────────────────────────────
 // This ensures controllers and dropdown selections survive keyboard show/hide.
-
+ 
 class _AddressFormSheet extends StatefulWidget {
   const _AddressFormSheet({
     required this.profile,
     this.index,
     this.existing,
   });
-
+ 
   final UserProfileProvider profile;
   final int? index;
   final Address? existing;
-
+ 
   @override
   State<_AddressFormSheet> createState() => _AddressFormSheetState();
 }
-
+ 
 class _AddressFormSheetState extends State<_AddressFormSheet> {
   // ── Text controllers (survive rebuilds) ──────────────────────────
   late final TextEditingController _labelController;
   late final TextEditingController _streetController;
   late final TextEditingController _postalController;
-
+ 
   // ── Address service & dropdown data ──────────────────────────────
   final _addressService = const AddressService();
   List<Region> _regions = [];
   List<Province> _provinces = [];
   List<CityMunicipality> _cities = [];
   List<Barangay> _barangays = [];
-
+ 
   // ── Selected codes ────────────────────────────────────────────────
   String? _selectedRegionCode;
   String? _selectedProvinceCode;
   String? _selectedCityCode;
   String? _selectedBarangayCode;
   bool _isDefault = false;
-
+ 
   @override
   void initState() {
     super.initState();
@@ -154,11 +154,11 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     _streetController = TextEditingController(text: existing?.street ?? '');
     _postalController = TextEditingController(text: existing?.postalCode ?? '');
     _isDefault = existing?.isDefault ?? widget.profile.addresses.isEmpty;
-
+ 
     // Pre-load regions; then cascade-load selections for edit mode.
     _loadRegions(preselectExisting: existing != null);
   }
-
+ 
   @override
   void dispose() {
     _labelController.dispose();
@@ -166,14 +166,14 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     _postalController.dispose();
     super.dispose();
   }
-
+ 
   // ── Data loaders ──────────────────────────────────────────────────
-
+ 
   Future<void> _loadRegions({bool preselectExisting = false}) async {
     final data = await _addressService.getRegions();
     if (!mounted) return;
     setState(() => _regions = data);
-
+ 
     if (preselectExisting && widget.existing?.region != null) {
       // Find region by name (stored as name, not code)
       final match = _regions.cast<Region?>().firstWhere(
@@ -186,7 +186,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       }
     }
   }
-
+ 
   Future<void> _loadProvinces(String regionCode,
       {bool preselectExisting = false}) async {
     final data = await _addressService.getProvinces(regionCode);
@@ -201,7 +201,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
         _barangays = [];
       }
     });
-
+ 
     if (preselectExisting && widget.existing?.province != null) {
       final match = _provinces.cast<Province?>().firstWhere(
         (p) => p?.name == widget.existing!.province,
@@ -213,7 +213,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       }
     }
   }
-
+ 
   Future<void> _loadCities(String provinceCode,
       {bool preselectExisting = false}) async {
     final data = await _addressService.getCities(provinceCode);
@@ -226,7 +226,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
         _barangays = [];
       }
     });
-
+ 
     if (preselectExisting && widget.existing?.cityOrMunicipality != null) {
       final match = _cities.cast<CityMunicipality?>().firstWhere(
         (c) => c?.name == widget.existing!.cityOrMunicipality,
@@ -238,7 +238,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       }
     }
   }
-
+ 
   Future<void> _loadBarangays(String cityCode,
       {bool preselectExisting = false}) async {
     final data = await _addressService.getBarangays(cityCode);
@@ -247,7 +247,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       _barangays = data;
       if (!preselectExisting) _selectedBarangayCode = null;
     });
-
+ 
     if (preselectExisting && widget.existing?.barangay != null) {
       final match = _barangays.cast<Barangay?>().firstWhere(
         (b) => b?.name == widget.existing!.barangay,
@@ -258,14 +258,14 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       }
     }
   }
-
+ 
   // ── Save ──────────────────────────────────────────────────────────
-
+ 
   Future<void> _save() async {
     final label  = _labelController.text.trim();
     final street = _streetController.text.trim();
     final postal = _postalController.text.trim();
-
+ 
     if (label.isEmpty ||
         street.isEmpty ||
         _selectedRegionCode == null ||
@@ -281,10 +281,10 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       );
       return;
     }
-
+ 
     final id = widget.existing?.id ??
         DateTime.now().millisecondsSinceEpoch.toString();
-
+ 
     final regionName = _regions
         .firstWhere((r) => r.code == _selectedRegionCode,
             orElse: () => const Region(code: '', name: ''))
@@ -302,9 +302,9 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
         .firstWhere((b) => b.code == _selectedBarangayCode,
             orElse: () => const Barangay(code: '', name: '', cityCode: ''))
         .name;
-
+ 
     final displayFull = '$street, $barangayName, $cityName, $provinceName';
-
+ 
     final addr = Address(
       id: id,
       label: label,
@@ -318,22 +318,22 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       barangay: barangayName,
       street: street,
     );
-
+ 
     if (widget.index != null) {
       await widget.profile.updateAddress(widget.index!, addr);
     } else {
       await widget.profile.addAddress(addr);
     }
-
+ 
     if (_isDefault || widget.profile.addresses.length == 1) {
       await widget.profile.setDefaultAddress(id);
     }
-
+ 
     if (mounted) Navigator.pop(context);
   }
-
+ 
   // ── Build ─────────────────────────────────────────────────────────
-
+ 
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -363,88 +363,115 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                   ),
                 ),
               ),
-
+ 
               Text(
                 widget.existing == null ? 'Add address' : 'Edit address',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 16),
-
+ 
               // ── Label ───────────────────────────────────────────
-              TextField(
+              TextFormField(
                 controller: _labelController,
                 decoration: const InputDecoration(
                   labelText: 'Label (e.g. Home, Office)',
                 ),
               ),
               const SizedBox(height: 12),
-
+ 
               // ── Region ──────────────────────────────────────────
-              DropdownButtonFormField<String>(
-                initialValue: _selectedRegionCode,
-                decoration: const InputDecoration(labelText: 'Region'),
-                items: _regions
-                    .map((r) => DropdownMenuItem(
-                          value: r.code,
-                          child: Text(r.name),
-                        ))
-                    .toList(),
-                onChanged: (code) {
-                  setState(() => _selectedRegionCode = code);
-                  if (code != null) _loadProvinces(code);
-                },
-              ),
+              if (_regions.isEmpty)
+                const SizedBox(
+                  height: 20,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  initialValue: _regions.any((r) => r.code == _selectedRegionCode) ? _selectedRegionCode : null,
+                  hint: const Text('Select Region'),
+                  decoration: const InputDecoration(labelText: 'Region'),
+                  items: _regions
+                      .map((r) => DropdownMenuItem(
+                            value: r.code,
+                            child: Text(r.name),
+                          ))
+                      .toList(),
+                  onChanged: (code) {
+                    setState(() => _selectedRegionCode = code);
+                    if (code != null) _loadProvinces(code);
+                  },
+                ),
               const SizedBox(height: 12),
-
+ 
               // ── Province ─────────────────────────────────────────
-              DropdownButtonFormField<String>(
-                initialValue: _selectedProvinceCode,
-                decoration: const InputDecoration(labelText: 'Province'),
-                items: _provinces
-                    .map((p) => DropdownMenuItem(
-                          value: p.code,
-                          child: Text(p.name),
-                        ))
-                    .toList(),
-                onChanged: (code) {
-                  setState(() => _selectedProvinceCode = code);
-                  if (code != null) _loadCities(code);
-                },
-              ),
+              if (_provinces.isEmpty)
+                const SizedBox(
+                  height: 20,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  initialValue: _provinces.any((p) => p.code == _selectedProvinceCode) ? _selectedProvinceCode : null,
+                  hint: const Text('Select Province'),
+                  decoration: const InputDecoration(labelText: 'Province'),
+                  items: _provinces
+                      .map((p) => DropdownMenuItem(
+                            value: p.code,
+                            child: Text(p.name),
+                          ))
+                      .toList(),
+                  onChanged: (code) {
+                    setState(() => _selectedProvinceCode = code);
+                    if (code != null) _loadCities(code);
+                  },
+                ),
               const SizedBox(height: 12),
-
+ 
               // ── City / Municipality ───────────────────────────────
-              DropdownButtonFormField<String>(
-                initialValue: _selectedCityCode,
-                decoration:
-                    const InputDecoration(labelText: 'City / Municipality'),
-                items: _cities
-                    .map((c) => DropdownMenuItem(
-                          value: c.code,
-                          child: Text(c.name),
-                        ))
-                    .toList(),
-                onChanged: (code) {
-                  setState(() => _selectedCityCode = code);
-                  if (code != null) _loadBarangays(code);
-                },
-              ),
+              if (_cities.isEmpty)
+                const SizedBox(
+                  height: 20,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  initialValue: _cities.any((c) => c.code == _selectedCityCode) ? _selectedCityCode : null,
+                  hint: const Text('Select City / Municipality'),
+                  decoration: const InputDecoration(labelText: 'City / Municipality'),
+                  items: _cities
+                      .map((c) => DropdownMenuItem(
+                            value: c.code,
+                            child: Text(c.name),
+                          ))
+                      .toList(),
+                  onChanged: (code) {
+                    setState(() => _selectedCityCode = code);
+                    if (code != null) _loadBarangays(code);
+                  },
+                ),
               const SizedBox(height: 12),
-
+ 
               // ── Barangay ─────────────────────────────────────────
-              DropdownButtonFormField<String>(
-                initialValue: _selectedBarangayCode,
-                decoration: const InputDecoration(labelText: 'Barangay'),
-                items: _barangays
-                    .map((b) => DropdownMenuItem(
-                          value: b.code,
-                          child: Text(b.name),
-                        ))
-                    .toList(),
-                onChanged: (code) => setState(() => _selectedBarangayCode = code),
-              ),
+              if (_barangays.isEmpty)
+                const SizedBox(
+                  height: 20,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  initialValue: _barangays.any((b) => b.code == _selectedBarangayCode) ? _selectedBarangayCode : null,
+                  hint: const Text('Select Barangay'),
+                  decoration: const InputDecoration(labelText: 'Barangay'),
+                  items: _barangays
+                      .map((b) => DropdownMenuItem(
+                            value: b.code,
+                            child: Text(b.name),
+                          ))
+                      .toList(),
+                  onChanged: (code) => setState(() => _selectedBarangayCode = code),
+                ),
               const SizedBox(height: 12),
-
+ 
               // ── Street ───────────────────────────────────────────
               TextField(
                 controller: _streetController,
@@ -453,7 +480,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-
+ 
               // ── Postal code ──────────────────────────────────────
               TextField(
                 controller: _postalController,
@@ -461,7 +488,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                 decoration: const InputDecoration(labelText: 'Postal code'),
               ),
               const SizedBox(height: 12),
-
+ 
               // ── Default toggle ───────────────────────────────────
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -470,7 +497,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                 title: const Text('Set as default address'),
               ),
               const SizedBox(height: 24),
-
+ 
               // ── Save button ──────────────────────────────────────
               FilledButton(
                 onPressed: _save,

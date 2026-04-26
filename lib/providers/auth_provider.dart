@@ -4,8 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import '../models/user.dart';
 
 const _keyUser = 'vapeshop_user';
@@ -37,7 +37,7 @@ class AuthProvider extends Cubit<int> {
   String? _errorMessage;
 
   final firebase.FirebaseAuth _firebaseAuth = firebase.FirebaseAuth.instance;
-  late final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+  final GoogleSignIn _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
   // Two-factor state (used)
   User? _pendingTwoFactorUser;
   String? _pendingTwoFactorCode;
@@ -119,10 +119,14 @@ class AuthProvider extends Cubit<int> {
       addresses: const [],
     );
 
-    _user = localUser;
+    // Fetch role from Firestore users/{uid}
+    final role = await _fetchUserRole(fbUser.uid);
+    final userWithRole = localUser.copyWith(role: role);
+    
+    _user = userWithRole;
     _isLoggedIn = true;
     await _prefs.setBool(_keyLoggedIn, true);
-    await _prefs.setString(_keyUser, jsonEncode(localUser.toJson()));
+    await _prefs.setString(_keyUser, jsonEncode(userWithRole.toJson()));
   }
 
   // ── Helpers ─────────────────────────────────────────────────────
@@ -188,6 +192,21 @@ class AuthProvider extends Cubit<int> {
       }
     }
     _notify();
+  }
+
+  Future<String?> _fetchUserRole(String uid) async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .doc('users/$uid')
+          .get();
+      if (doc.exists) {
+        final data = doc.data();
+        return data?['role'] as String?;
+      }
+    } catch (e) {
+      debugPrint('Failed to fetch user role: $e');
+    }
+    return null;
   }
 
   Future<void> _ensureAccountExistsForUser(User user) async {
@@ -363,50 +382,43 @@ class AuthProvider extends Cubit<int> {
     }
   }
 
-  // ── Google Sign-In (Firebase) ───────────────────────────────────
+  // ── Google Sign-In (Firebase) — uses google_sign_in ^6.2.2 ─────
   Future<bool> signInWithGoogle() async {
     _setLoading(true);
     try {
-      final googleUser = await _googleSignIn.authenticate();
-      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      // Force account picker every time
+      await _googleSignIn.signOut();
+
+      // v6 API: .signIn() returns null if cancelled
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      if (googleUser == null) {
+        // User cancelled — silent, no error
+        _isLoading = false;
+        _notify();
+        return false;
+      }
+
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
       final credential = firebase.GoogleAuthProvider.credential(
         idToken: googleAuth.idToken,
+        accessToken: googleAuth.accessToken,
       );
-      final userCredential = await _firebaseAuth.signInWithCredential(credential);
+
+      final userCredential =
+          await _firebaseAuth.signInWithCredential(credential);
       await _syncFirebaseUserToLocal(userCredential.user!);
       await _completeLogin(_user!);
       return true;
     } catch (e, stackTrace) {
       debugPrint('GOOGLE SIGN-IN ERROR: $e');
       debugPrint('Stack trace: $stackTrace');
-      _setError('Google sign-in failed: $e');
+      _setError('Google sign-in failed. Please try again.');
       return false;
     }
   }
 
-  // ── Facebook Sign-In (Firebase) ─────────────────────────────────
-  Future<bool> signInWithFacebook() async {
-    _setLoading(true);
-    try {
-      final LoginResult result = await FacebookAuth.instance.login();
-      if (result.status != LoginStatus.success) {
-        _isLoading = false;
-        _notify();
-        return false;
-      }
-      final AccessToken accessToken = result.accessToken!;
-      final credential = firebase.FacebookAuthProvider.credential(accessToken.tokenString);
-      final userCredential = await _firebaseAuth.signInWithCredential(credential);
-      await _syncFirebaseUserToLocal(userCredential.user!);
-      await _completeLogin(_user!);
-      return true;
-    } catch (e, stackTrace) {
-      debugPrint('FACEBOOK SIGN-IN ERROR: $e');
-      debugPrint('Stack trace: $stackTrace');
-      _setError('Facebook sign-in failed: $e');
-      return false;
-    }
-  }
+
 
   // ── Generic social provider sign-in (used by screens) ───────────
   Future<bool> signInWithProvider({
@@ -546,9 +558,6 @@ class AuthProvider extends Cubit<int> {
     } catch (_) {}
     try {
       await _googleSignIn.signOut();
-    } catch (_) {}
-    try {
-      await FacebookAuth.instance.logOut();
     } catch (_) {}
     await _localLogout();
   }

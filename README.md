@@ -176,78 +176,54 @@ Firebase Auth + Local Storage
 
 ### Data Layer Evolution
 
-Cloud District originally used `SharedPreferences` for cart and profile persistence. As the project grew, the local storage layer was upgraded to `sqflite` to support:
+**SQFLite Local Storage (Offline-First)**:
+- Centralized in `lib/services/database_service.dart` singleton.
+- Tables: `cart_items`, `orders`, `order_items`, `user_profiles`, `addresses`, `sync_queue`.
+- Features: Async CRUD, transactions, foreign keys, indexes, onUpgrade migrations.
+- Used by providers/repos for cart/orders/profile/addresses persistence (works offline).
 
-- normalized cart storage
-- local order history with order-item records
-- user profile persistence
-- address storage with better structure and future scalability
-- database versioning and migration support
+**Firebase Cloud Integration**:
+- **Auth**: firebase_auth for email/password + social (Google/Facebook).
+- **Firestore**: Remote sync via `lib/services/sync_service.dart`, `local_to_firestore_migration_service.dart`.
+- **Flow**: Local changes → sync_queue → Firestore on auth/network; migrate legacy SharedPrefs.
+- Repos (e.g., cart_repository): Bridge SQFLite ↔ Firestore using mappers/paths.
+- main.dart: Firebase.init() + DatabaseService deferred init + AppRepositories with sync.
 
-`SharedPreferences` is still used for lightweight app/session data such as settings and auth-related local flags.
+**Hybrid Architecture**:
+```
+UI (Screens/Widgets)
+  ↓ Providers (Bloc/Cubit)
+  ↓ Repositories (SQFLite CRUD + Sync)
+  ↓ Services (database_service ↔ sync_service)
+SQFLite (Local)  ↔  Firestore (Cloud)
+```
+- Offline: Full app works via SQFLite.
+- Online: Auto-sync on user auth/actions (products seeded to Firestore).
+
+`SharedPreferences`: Lightweight flags/settings (theme, auth state).
+
 
 ## Project Structure
 
-```text
-lib/
-  app.dart
-  main.dart
-  firebase_options.dart
-  data/
-    products.dart
-  models/
-    address.dart
-    cart_item.dart
-    order.dart
-    product.dart
-    user.dart
-  providers/
-    app_settings_provider.dart
-    auth_provider.dart
-    cart_provider.dart
-    order_provider.dart
-    user_profile_provider.dart
-  screens/
-    addresses_screen.dart
-    buy_screen.dart
-    cart_screen.dart
-    home_screen.dart
-    login_screen.dart
-    my_orders_screen.dart
-    privacy_settings_screen.dart
-    product_details_screen.dart
-    profile_edit_screen.dart
-    profile_screen.dart
-    register_screen.dart
-    splash_screen.dart
-    thank_you_screen.dart
-    toc_screen.dart
-  services/
-    address_service.dart
-    database_service.dart
-    social_auth_service.dart
-  theme/
-    app_theme.dart
-  widgets/
-    app_footer.dart
-    app_logo.dart
-    cart_tile.dart
-    email_field.dart
-    gradient_scaffold.dart
-    password_field.dart
-    product_card.dart
-    social_sign_in_buttons.dart
-    toc_checkbox.dart
-    vape_shop_logo_image.dart
+| Folder/Path | Description |
+|-------------|-------------|
+| **lib/** | Core Flutter/Dart source code |
+| lib/data/ | Static data: products list, address JSON |
+| lib/models/ | Data models: Product, Order, Address, CartItem, User |
+| lib/providers/ | State management: Bloc/Cubits for auth, cart, orders, profile, settings |
+| lib/repositories/ | Data access layer: Repos for products, cart, orders, user profile (local + Firestore sync) |
+| lib/screens/ | UI screens: login, home, cart, product_details, profile, my_orders, etc. |
+| lib/services/ | Business logic: database_service (SQFLite), sync_service (Firestore), auth services |
+| lib/theme/ | App themes: light/dark with Montserrat fonts |
+| lib/widgets/ | Reusable UI components: product_card, gradient_scaffold, form fields |
+| **assets/** | App assets |
+| assets/data/ | catanduanes_addresses.json (address dropdowns) |
+| assets/icon/ | App logo |
+| assets/images/products/ | Product images |
+| **android/**, **ios/**, **windows/** etc. | Platform-specific build configs |
+| **firebase.json**, **firestore.rules** | Firebase project config |
+| **pubspec.yaml** | Dependencies (sqflite, firebase_*, flutter_bloc, etc.) |
 
-assets/
-  data/
-    catanduanes_addresses.json
-  icon/
-    logo.jpg
-  images/
-    products/
-```
 
 ## Development Log
 
@@ -316,7 +292,6 @@ This section documents the major features, fixes, and improvements delivered dur
 
 - Integrated Firebase Auth for email and password authentication.
 - Added Google Sign-In support.
-- Added Facebook Login support.
 - Added proper loading states to social sign-in buttons so users receive clear visual feedback and duplicate taps are prevented.
 - Added password visibility toggle support on the login screen.
 - Improved authentication flow resilience and user messaging during sign-in failures or cancellations.
@@ -355,22 +330,19 @@ This section documents the major features, fixes, and improvements delivered dur
 
 ## Dependencies
 
-### Main Dependencies
+### Main Dependencies (from pubspec.yaml)
 
-| Package | Version | Purpose |
-| --- | --- | --- |
-| `flutter_bloc` | `^9.1.1` | Cubit/BLoC state management across authentication, cart, orders, profile, and settings |
-| `firebase_core` | `^4.5.0` | Firebase initialization |
-| `firebase_auth` | `^6.2.0` | Email/password and provider-based authentication |
-| `cloud_firestore` | `^6.1.3` | Firebase backend data support and future cloud extension |
-| `firebase_storage` | `^13.1.0` | Firebase storage support for future media or file workflows |
-| `google_fonts` | `^8.0.2` | Montserrat typography integration |
-| `google_sign_in` | `^7.2.0` | Google account authentication |
-| `flutter_facebook_auth` | `^7.0.0` | Facebook Login integration |
-| `image_picker` | `^1.0.7` | Profile image selection from device storage |
-| `shared_preferences` | `^2.2.3` | Lightweight local settings, auth/session flags, and legacy persistence support |
-| `sqflite` | `^2.3.0` | Structured offline database for cart, orders, profile, and addresses |
-| `path` | `^1.9.0` | Local database path resolution |
+| Package | Purpose |
+|---------|---------|
+| flutter_bloc ^9.1.1 | State management (Cubits) |
+| firebase_core ^4.5.0, firebase_auth ^6.4.0 | Firebase init + Auth |
+| cloud_firestore ^6.3.0, firebase_storage ^13.1.0 | Firestore sync + future storage |
+| sqflite ^2.3.0, sqflite_common_ffi ^2.3.4, path ^1.9.0 | Local DB (tables, migrations) |
+| shared_preferences ^2.2.3 | Settings/flags |
+| google_sign_in ^6.2.2, flutter_facebook_auth ^7.0.0 | Social auth |
+| image_picker ^1.0.7, google_fonts ^8.0.2 | Profile img + fonts |
+| connectivity_plus ^7.1.1, geolocator/geocoding ^13.0.0/^3.0.0 | Network/location utils |
+
 
 ### Development Dependencies
 
@@ -469,4 +441,3 @@ flutter run -d windows
 ## License
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
