@@ -41,7 +41,7 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyA3Ol6LHx1FlmZTioeGBRkLoHtjMIZdQps',
+    apiKey: 'secret',
     appId: '1:466494312425:web:7297843574919c7fa6c578',
     messagingSenderId: '466494312425',
     projectId: 'vapeshop-ecommerce',
@@ -50,7 +50,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyD4bbzM0xJl_C43Mvt2qMCRiawn-NcVXJU',
+    apiKey: 'secret',
     appId: '1:466494312425:android:74c0f674b1ebf652a6c578',
     messagingSenderId: '466494312425',
     projectId: 'vapeshop-ecommerce',
@@ -58,7 +58,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyAPJ5CcLG59v4cTN2k0CUe1-ajtgip1ZOQ',
+    apiKey: 'secret',
     appId: '1:466494312425:ios:aafdb0416b715b92a6c578',
     messagingSenderId: '466494312425',
     projectId: 'vapeshop-ecommerce',
@@ -67,7 +67,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyAPJ5CcLG59v4cTN2k0CUe1-ajtgip1ZOQ',
+    apiKey: 'secret',
     appId: '1:466494312425:ios:aafdb0416b715b92a6c578',
     messagingSenderId: '466494312425',
     projectId: 'vapeshop-ecommerce',
@@ -76,7 +76,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyA3Ol6LHx1FlmZTioeGBRkLoHtjMIZdQps',
+    apiKey: 'secret',
     appId: '1:466494312425:web:c8d64443c6f55619a6c578',
     messagingSenderId: '466494312425',
     projectId: 'vapeshop-ecommerce',
